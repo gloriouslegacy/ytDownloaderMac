@@ -96,3 +96,9 @@ S3·S7·S8·S9·S10·S11, Q1, C4(서명 없음)·C5(Linux 개발, macOS CI 최�
 - [추정] zip 기본 기능(bzip2·zstd 등)은 C 빌드를 끌어올 수 있어 꺼 뒀다(켠 상태는 미실측). 기능 추가 시 macOS 타깃 check 다시 확인.
 - 3단계(`ytd-desktop`) 는 src-tauri 발주 이후 — 미수행.
 - [실측] `cargo check -p ytd-desktop --target aarch64-apple-darwin`(tauri 2.13.0·wry 0.58.2, 빈 Builder) — 기본 상태 실패: wry 가 켠 `objc2/exception` 의 objc2-exception-helper 0.1.1 build.rs 가 `.m` 1개를 `cc`(호스트 gcc)로 컴파일, `-arch` 미지원 오류. `CC_aarch64_apple_darwin=clang`(Ubuntu clang 21, 헤더 include 없어 SDK 불필요) 지정 시 통과. 우회 후보: CI·스크립트에서 이 환경변수 지정 / `.cargo/config.toml` `[env]` 고정 / desktop 은 Linux 타깃 check 만(⑦-3 원안).
+
+## 구현 확정 (2026-11-30 · 메인 결정, s1_0 반환)
+- 큐 항목 행 이벤트 필드 `note?` → `alreadyExists?`(F5 "이미 있음" 전용). 다른 용도가 생기면 필드 추가.
+- 포트 시그니처(crates/core/src/ports.rs 가 원본): Http `resolve_redirect`·`get_text`·`download(url, dest, progress)`, Store `load → Missing|Corrupt|Value`(Corrupt 면 구현이 .bak 이동)·`save`, Clock `now → UnixMillis(i64)`, EventSink `emit(Event)`(반환 없음). ProcHandle `wait`·`terminate` 는 `&self`.
+- 진행 이벤트 `speed` 는 yt-dlp 원문 문자열, `eta` 는 남은 초(u32). 표기 변환은 TS(F6).
+- `settings:changed` 이벤트와 bootstrap DTO(Settings·HistoryEntry)는 settings·history 구현 발주에서 dto 에 추가.

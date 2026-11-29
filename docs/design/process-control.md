@@ -59,3 +59,9 @@ LineSink = Box<dyn Fn(Stream /*Out|Err*/, String) + Send + Sync>
 - core `args.rs`·`progress.rs`·`failure.rs`·`ports.rs`, engine `download_job.rs`·`queue_runner.rs`, platform `process_unix.rs`, desktop `lifecycle.rs`.
 - 로그: `item=<id> op=dl` span 안에 시작 인자(V4 비밀 값 마스킹), 종료 코드·신호·dur_ms, 실패 시 마지막 50줄.
 - 수동 점검(macOS, F14 목록에 추가 제안): 건너뛰기 직후 `pgrep -f 'yt-dlp|ffmpeg|deno'` 결과 없음, ⌘Q·창 닫기 모두 모달, `$TMPDIR/_MEI*` 잔여 없음.
+
+## 구현 확정 (2026-11-30 · s1_proto)
+- 출력 프로토콜 상수는 `crates/core/src/args.rs` 의 pub 상수(ITEM_TAG·FILE_TAG·POST_TAG·PROGRESS_TEMPLATE·POST_TEMPLATE·ITEM_MARKER·FILE_MARKER)가 원본, progress.rs 가 import. 일치는 `tests/protocol.rs` 가 지킨다.
+- 변환 단계: `--progress-template "postprocess:[ytd-post] %(progress.status)s %(progress.postprocessor)s"` → Stage::Converting. MetadataParser 는 다운로드 전에 돌므로 제외. MoveFiles 등도 잠깐 변환 중으로 보일 수 있음 [추정].
+- 구조화 폴더: ytd_uploader·ytd_playlist 복사본에 파일명과 같은 대체 규칙, 폴더 단계별 `.255B`. 재생목록 아닌 항목의 `//` 는 engine 이 경로 정규화.
+- queue:drained 는 큐가 비지 않음→빔 전이 때 판정, 직전 이후 완료·실패 0 이면 생략(F8 변경).
