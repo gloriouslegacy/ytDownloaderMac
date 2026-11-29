@@ -62,17 +62,27 @@ pub trait ProcessRunner: Send + Sync {
     fn spawn(&self, spec: ProcSpec, on_line: LineSink) -> Result<Box<dyn ProcHandle>, SpawnError>;
 }
 
-/// 받은 바이트·전체 바이트(모르면 None) 콜백.
-pub type ByteProgress = dyn Fn(u64, Option<u64>) + Send + Sync;
+/// 받은 바이트·전체 바이트(모르면 None) 콜백. `'a` 로 호출부 로컬을 빌릴 수 있다.
+pub type ByteProgress<'a> = dyn Fn(u64, Option<u64>) + Send + Sync + 'a;
 
-/// 사유 코드 `Network`·`Http{status}`(tools-provisioning.md 결과 절).
+/// F1 예외 구분: 네트워크(`Network`·`Timeout`)·HTTP 4xx·5xx(`Status`)·로컬 쓰기(`Io`)·응답 이상(`Invalid`).
+/// 사유 코드 매핑은 tools-provisioning.md 결과 절.
 #[derive(Debug, thiserror::Error)]
 pub enum HttpError {
-    /// 연결 실패·타임아웃·30초 무수신.
+    /// 연결 실패·DNS·연결 끊김.
     #[error("network error: {url}: {message}")]
     Network { url: String, message: String },
+    /// 연결·메타 요청 시간 초과 또는 다운로드 무수신.
+    #[error("timeout: {url}")]
+    Timeout { url: String },
     #[error("http status {status}: {url}")]
     Status { url: String, status: u16 },
+    /// 받은 파일을 로컬에 만들거나 쓰지 못함(쓰기 권한 없음 등).
+    #[error("local io failed: {}: {message}", path.display())]
+    Io { path: PathBuf, message: String },
+    /// Location 없음·본문 상한 초과·UTF-8 아님 등 쓸 수 없는 응답.
+    #[error("invalid response: {url}: {message}")]
+    Invalid { url: String, message: String },
 }
 
 /// 연결 10초·메타 요청 15초·다운로드 30초 무수신 실패, 자동 재시도 없음(D2).
@@ -87,7 +97,7 @@ pub trait Http: Send + Sync {
         &self,
         url: &str,
         dest: &Path,
-        on_progress: &ByteProgress,
+        on_progress: &ByteProgress<'_>,
     ) -> Result<u64, HttpError>;
 }
 

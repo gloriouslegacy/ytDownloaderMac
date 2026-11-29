@@ -6,9 +6,15 @@ publish.workspace = true
 
 [dependencies]
 ytd-core.workspace = true
-tokio = { workspace = true, features = ["process", "fs"] }
+tokio = { workspace = true, features = ["process", "fs", "io-util", "time", "sync", "rt"] }
 reqwest = { workspace = true, features = ["native-tls", "stream"] }
 sha2.workspace = true
 zip = { workspace = true, features = ["deflate"] }
 libc.workspace = true
 tracing.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+futures-util.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "process", "fs", "io-util", "time", "sync"] }

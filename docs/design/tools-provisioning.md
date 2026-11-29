@@ -61,3 +61,8 @@ S1·S2, F1·F2, C1(macOS 12+ Universal)·C3(받아서 앱 데이터 폴더에)·
 ## 승인 (2026-11-30 사용자)
 - ffmpeg/ffprobe 배포처: martin-riedl.de 확정.
 - 개발용 Linux 소스 행 추가 확정.
+
+## 구현 확정 (2026-11-30 · s2_http_r2)
+- core HttpError: Network(연결·DNS) / Timeout / Status(4xx·5xx) / Io(로컬 쓰기) / Invalid(Location 없음·본문 상한·UTF-8). engine 사유 코드 매핑: Network·Timeout·Invalid → Network("네트워크 연결 실패" 계열), Status → Http{status}, Io → NotWritable. 체크섬 불일치는 engine 이 Checksum 코드로.
+- 부분 파일 삭제 실패는 원래 오류 유지 + WARN 로그.
+- ByteProgress 는 수명 매개변수(`ByteProgress<'a>`)라 engine 이 지역 변수를 빌리는 클로저를 넘길 수 있다.
