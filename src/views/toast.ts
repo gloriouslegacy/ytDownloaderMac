@@ -3,6 +3,7 @@
 import { codeText } from '../i18n';
 import type { AppState, ToastKind } from '../store';
 import type { MountView, Translate } from './ctx';
+import { languageWatch } from './dom';
 
 export const TOAST_MS = 4000;
 
@@ -27,13 +28,12 @@ export const mountToast: MountView = (root, ctx) => {
   $('btn-toast-close').addEventListener('click', dismiss);
 
   let shown: Pick<AppState, 'toast' | 'toastError'> = { toast: null, toastError: null };
-  let lang = '';
+  const langChanged = languageWatch();
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
     update(state) {
-      const relabel = state.settings.language !== lang;
+      const relabel = langChanged(state);
       if (relabel) {
-        lang = state.settings.language;
         $('btn-toast-close').setAttribute('aria-label', ctx.t('common.close'));
       }
       const same = state.toast === shown.toast && state.toastError === shown.toastError;

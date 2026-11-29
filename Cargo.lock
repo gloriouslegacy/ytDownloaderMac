@@ -5774,6 +5774,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ytd-e2e"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tokio",
+ "tracing-subscriber",
+ "ytd-core",
+ "ytd-engine",
+ "ytd-platform",
+]
+
+[[package]]
 name = "ytd-engine"
 version = "0.1.0"
 dependencies = [

@@ -70,3 +70,9 @@ LineSink = Box<dyn Fn(Stream /*Out|Err*/, String) + Send + Sync>
 - ITEM 마커: `before_dl:[ytd-item] %(playlist_index)s/%(n_entries)s %(playlist_title|)s<TAB>%(title)s`. 재생목록 항목 제목은 playlist_title, 없으면 영상 제목.
 - `--ignore-errors` 는 넣지 않는다(메인 결정): yt-dlp 기본 ignoreerrors=only_download 로 재생목록은 이미 계속 진행, -i 는 자막·후처리 실패를 성공으로 바꿔 F5 와 어긋남.
 - Partial 의 N 은 마커의 n_entries(전체 수) 기준(추출 단계 실패는 마커가 안 찍힘).
+
+## 점검 (2026-11-30 · 4단계 끝, 커밋 531fa14, architect)
+- [실측] 결과 절 "시작 인자(V4 비밀 값 마스킹)" 미구현: engine `download_job.rs` 가 `?args` 를 그대로 로그. 마스킹 함수가 core 에 없다 → baseline 점검 표(심각도 중).
+- [실측] 실패 시 마지막 50줄을 `tail=%…join("\n")` 한 필드로 기록 → 한 줄 key=value(D9)와 어긋남 [추정: 파일에 여러 줄로 찍힘].
+- [실측] 시작 시 `tmp/`·`bin/.staging/` 청소, shutdown 의 staging 청소는 engine `lib.rs` 에 있다(설계대로).
+- 5단계 실제 동작 점검(Linux)에서 확인할 [추정] 항목: quiet 아래 ERROR·후처리 줄 출력, `has already been downloaded` 판정, PyInstaller 손자 그룹 종료, `_MEI*` 잔여. 하네스 위치 제안은 baseline 점검 절.

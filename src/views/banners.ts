@@ -4,7 +4,7 @@ import { toolErrorText } from '../i18n';
 import type { AppState } from '../store';
 import type { ToolId, ToolsPhase, ToolsState } from '../types';
 import type { MountView, ViewCtx } from './ctx';
-import { applyTexts } from './settings/general';
+import { applyTexts, languageWatch, reportCommandError } from './dom';
 
 export const READY_MS = 3000;
 
@@ -97,11 +97,6 @@ function logFail(ctx: ViewCtx, op: string, e: unknown): void {
   void ctx.ipc.logUi('warn', `view=banners op=${op} error=${String(e)}`);
 }
 
-function commandFail(ctx: ViewCtx, e: unknown): void {
-  if (!(e instanceof ctx.ipc.CommandError)) throw e;
-  ctx.dispatch({ kind: 'commandFailed', command: e.command, error: { code: e.code, detail: e.detail } });
-}
-
 type Get = (id: string) => HTMLElement;
 type Render = (state: AppState) => void;
 
@@ -110,7 +105,7 @@ function setupBanner($: Get, ctx: ViewCtx): Render {
   const { t } = ctx;
   let mode: SetupMode = 'hidden';
   let readyTimer: ReturnType<typeof setTimeout> | undefined;
-  $('btn-setup-retry').addEventListener('click', () => ctx.ipc.toolsInstall().catch((e: unknown) => commandFail(ctx, e)));
+  $('btn-setup-retry').addEventListener('click', () => ctx.ipc.toolsInstall().catch((e: unknown) => reportCommandError(ctx, e)));
 
   return ({ tools }) => {
     const next = nextSetupMode(mode, tools.phase);
@@ -165,7 +160,7 @@ function folderBanner($: Get, ctx: ViewCtx): Render {
     if (!picked) return;
     ctx.ipc.settingsUpdate({ saveDir: picked }).then(
       (settings) => ctx.dispatch({ kind: 'settingsSaved', settings }),
-      (e: unknown) => commandFail(ctx, e),
+      (e: unknown) => reportCommandError(ctx, e),
     );
   });
 
@@ -181,11 +176,10 @@ export const mountBanners: MountView = (root, ctx) => {
   root.innerHTML = TEMPLATE;
   const $: Get = (id) => root.querySelector<HTMLElement>(`#${id}`)!;
   const renders = [setupBanner($, ctx), updateBanner($, ctx), folderBanner($, ctx)];
-  let lang = '';
+  const languageChanged = languageWatch();
   return {
     update(state) {
-      if (state.settings.language !== lang) {
-        lang = state.settings.language;
+      if (languageChanged(state)) {
         applyTexts(root, ctx.t);
         $('btn-update-close').setAttribute('aria-label', ctx.t('common.close'));
       }

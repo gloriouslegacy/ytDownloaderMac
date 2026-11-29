@@ -107,3 +107,11 @@ S3·S7·S8·S9·S10·S11, Q1, C4(서명 없음)·C5(Linux 개발, macOS CI 최�
 - 화면 조각 계약: src/views/ctx.ts(MountView·ViewCtx) — view 는 ipc 로 명령, dispatch 로 결과, 낙관적 갱신 없음.
 - 구현 확정 (2026-11-30 · s4_life): CSP 에 `connect-src 'self' ipc: http://ipc.localhost` 추가(Tauri 2 IPC). 메인 창 설정 버튼은 웹뷰 창 권한 대신 `open_settings` 명령(Rust 가 창 보이기·포커스)으로 — 배선 발주에서 추가. 앱 메뉴의 직접 만든 항목(Settings…·Quit)은 영문 고정(Rust 는 사용자 문구를 갖지 않는 규칙의 예외 — 5단계 점검 때 재검토). Edit 메뉴는 macOS 표준 항목.
 - 구현 확정 (2026-11-30 · s4_wire_b): bootstrap 반환에 `binDir`(도구 설치 폴더) 추가, 명령 `open_settings`(인자 없음, settings 창 show+focus, 오류 NotFound·Io, F9) 추가. 설정 창 도구 탭은 AppState.binDir 을 쓴다(메인 결정 — bootstrap 재호출 대신).
+
+## 점검 (2026-11-30 · 4단계 끝, 커밋 531fa14, architect)
+- [실측] 명령 19개(위 표 18 + `open_settings`)가 `generate_handler!` 와 일치. 이벤트 10종(`history:changed` 포함)이 core `Event::name` 과 일치. capabilities 는 이 문서 웹뷰 권한 절과 같다(fs·shell·http 없음).
+- 표 보정: `queue_add`·`history_requeue` 반환에 `unprocessedCount` 가 더 있다(F3 10,000줄 초과 미처리 수). 코드가 맞고 표가 낡음.
+- 표 보정: CSP 는 위 '구현 확정'대로 `connect-src 'self' ipc: http://ipc.localhost`.
+- [실측] `tauri.conf.json` 에 universal 설정은 없다(번들 targets dmg·app, minimumSystemVersion 12.0). Universal 은 빌드 명령 `--target universal-apple-darwin` 몫 → 6단계 release.yml 에서 지정해야 한다(src-tauri 안내 파일 표의 "universal" 문구는 오해 소지).
+- [제안] `history_requeue` 의 기록 조회를 engine 으로(→ baseline 점검 표). desktop 이 `ytd_engine::tool_manager::{ToolsOutcome, ToolsTarget}` 를 내부 모듈 경로로 참조 — engine `lib.rs` 재수출 권장.
+- desktop macOS 타깃 check 는 최종 CI 로 넘김(위 확정) — 6단계 release.yml 에 desktop `cargo check --target aarch64-apple-darwin` 단계를 빌드 앞에 두면 실패 위치가 빨리 보인다 [제안].

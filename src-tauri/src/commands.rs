@@ -10,8 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 use ytd_core::dto::{Bootstrap, ErrorDto, ItemId, ToolId};
 use ytd_core::format::Format;
 use ytd_core::settings::Settings;
-use ytd_engine::tool_manager::{ToolsOutcome, ToolsTarget};
-use ytd_engine::{Engine, EnqueueResult};
+use ytd_engine::{Engine, EnqueueResult, ToolsOutcome, ToolsTarget};
 
 use crate::{lifecycle, logging};
 
@@ -149,15 +148,7 @@ pub async fn history_clear(engine: State<'_, Engine>) -> Cmd<()> {
 /// 기록의 url·format 으로 다시 큐에 넣는다. 없는 id 는 `NotFound`.
 #[tauri::command]
 pub async fn history_requeue(engine: State<'_, Engine>, id: String) -> Cmd<QueueAdded> {
-    let history = engine.history_list().await;
-    let entry = history
-        .iter()
-        .find(|e| e.id == id)
-        .ok_or_else(|| error("NotFound"))?;
-    engine
-        .enqueue(&entry.url, entry.format)
-        .await
-        .map(QueueAdded::from)
+    engine.history_requeue(&id).await.map(QueueAdded::from)
 }
 
 /// [파인더에서 보기]. 경로가 없으면 engine 의 `NotFound`, 열기 실패는 `Io`.

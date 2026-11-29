@@ -4,7 +4,7 @@ import { formatFinishedAt } from '../format';
 import type { Action, AppState } from '../store';
 import type { HistoryEntry } from '../types';
 import type { MountView, ViewCtx } from './ctx';
-import { applyTexts } from './settings/general';
+import { applyTexts, languageWatch } from './dom';
 
 export interface HistoryRow {
   /** [파인더에서 보기] 가 NotFound 였음 → "파일을 찾을 수 없음". */
@@ -111,14 +111,11 @@ export const mountHistory: MountView = (root, ctx) => {
   });
 
   let shown: Pick<AppState, 'history' | 'missingHistory'> | null = null;
-  let lang = '';
+  const languageChanged = languageWatch();
   return {
     update(state) {
-      const relabel = state.settings.language !== lang;
-      if (relabel) {
-        lang = state.settings.language;
-        applyTexts(root, t);
-      }
+      const relabel = languageChanged(state);
+      if (relabel) applyTexts(root, t);
       if (!relabel && shown && shown.history === state.history && shown.missingHistory === state.missingHistory) return;
       shown = state;
       list.replaceChildren(...state.history.map((entry) => renderRow(entry, state.missingHistory, t)));

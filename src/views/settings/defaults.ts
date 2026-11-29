@@ -2,7 +2,8 @@
 // 거부(OutOfRange·Invalid)는 입력칸 아래 문구. 최대 N 범위(1~999)는 Rust 가 판정한다 — 여기서는 정수가 아닌 값만 거른다.
 import type { FormatInfo, SubtitleFormat } from '../../types';
 import type { MountView, Translate } from '../ctx';
-import { applyTexts, byId, fieldError, saveSettings, showNote } from './general';
+import { applyTexts } from '../dom';
+import { byId, fieldError, saveSettings, showNote } from './general';
 
 /** 최대 N 입력값 → 정수(범위는 보지 않음), 정수가 아니면 null(F9 T9.4). */
 export function parseMaxN(raw: string): number | null {

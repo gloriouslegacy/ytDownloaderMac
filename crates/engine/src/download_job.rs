@@ -79,7 +79,7 @@ pub(crate) async fn run(
         Exit::Failed(reason) => tracing::warn!(
             dur_ms,
             reason = ?reason,
-            tail = %Vec::from(out.tail).join("\n"),
+            tail = ?Vec::from(out.tail),
             "item failed"
         ),
     }
@@ -131,7 +131,7 @@ async fn execute(
         temp_dir: tmp.to_path_buf(),
     };
     let args = args::build(&spec.url, spec.format, &spec.options, &paths);
-    tracing::info!(?args, "item start");
+    tracing::info!(args = ?args::mask_for_log(&args), "item start");
     let mut path_env = bin.clone().into_os_string();
     path_env.push(":/usr/bin:/bin");
     let proc = ProcSpec {

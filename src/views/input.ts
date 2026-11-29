@@ -3,6 +3,7 @@
 import type { AppState } from '../store';
 import type { Format, FormatInfo, Settings, SettingsPatch, SubtitleFormat, SubtitleOptions, ToolsPhase } from '../types';
 import type { MountView, Translate, ViewCtx } from './ctx';
+import { languageWatch, mountTemplate, reportCommandError } from './dom';
 
 /** 입력창 끝에 줄 단위로 덧붙인다(F3 붙여넣기·드롭). 덧붙일 내용이 비면 그대로. */
 export function appendLines(current: string, incoming: string): string {
@@ -71,28 +72,6 @@ const TEMPLATE = `
   </div>
 </details>`;
 
-/** 정적 템플릿(사용자 값 없음)을 root 끝에 붙이고, id 조회·문구 다시 넣기(data-t·data-ta)를 돌려준다. */
-function mountTemplate(root: HTMLElement, html: string) {
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html.trim();
-  const nodes = [...tpl.content.children] as HTMLElement[];
-  root.append(tpl.content);
-  const all = (sel: string) =>
-    nodes.flatMap((n) => [...(n.matches(sel) ? [n] : []), ...n.querySelectorAll<HTMLElement>(sel)]);
-  return {
-    el: <T extends HTMLElement = HTMLElement>(id: string) => all(`#${id}`)[0] as T,
-    relabel(t: Translate) {
-      all('[data-t]').forEach((e) => (e.textContent = t(e.dataset.t ?? '')));
-      all('[data-ta]').forEach((e) =>
-        (e.dataset.ta ?? '').split(' ').forEach((pair) => {
-          const [attr, key] = pair.split('=');
-          e.setAttribute(attr, t(key));
-        }),
-      );
-    },
-  };
-}
-
 function elements(el: ReturnType<typeof mountTemplate>['el']) {
   return {
     drop: el('drop-zone'),
@@ -114,12 +93,6 @@ function elements(el: ReturnType<typeof mountTemplate>['el']) {
   };
 }
 type Els = ReturnType<typeof elements>;
-
-/** 명령 실패(CommandError)는 store 로 넘긴다. 그 밖은 예상 못 한 버그라 그대로 던진다. */
-function reportCommandError(ctx: ViewCtx, err: unknown): void {
-  if (!(err instanceof ctx.ipc.CommandError)) throw err;
-  ctx.dispatch({ kind: 'commandFailed', command: err.command, error: { code: err.code, detail: err.detail } });
-}
 
 /** 플러그인(클립보드·폴더 대화상자) 실패: 보여줄 문구가 없어 로그로만 남긴다. */
 function logWarn(ctx: ViewCtx, op: string, err: unknown): void {
@@ -150,6 +123,14 @@ function renderSettings(e: Els, s: Settings, force: boolean): void {
   e.singleOnly.checked = s.singleOnly;
   if (force || document.activeElement !== e.subsLang) e.subsLang.value = s.subtitles.lang;
   if (force || document.activeElement !== e.maxN) e.maxN.value = String(s.maxN);
+}
+
+/** 오디오 포맷이면 자막 칸을 끄고 안내를 보인다. */
+function renderSubs(e: Els, state: AppState): void {
+  const audio = isAudioFormat(state.formats, e.format.value);
+  for (const c of [e.subs, e.subsLang, e.subsFormat]) c.disabled = audio;
+  e.subs.checked = !audio && state.settings.subtitles.enabled;
+  e.audioNote.hidden = !audio;
 }
 
 function renderWarning(p: HTMLElement, w: AppState['urlWarning'], t: Translate): void {
@@ -229,23 +210,17 @@ export const mountInput: MountView = (root, ctx) => {
   const e = elements(view.el);
   let state!: AppState; // main 이 mount 직후 update 를 부른다는 전제
   let busy = false;
-  let lang: string | undefined;
+  const langChanged = languageWatch();
   let shown: Settings | undefined;
 
   const refreshButtons = () => {
     e.enqueue.disabled = !canEnqueue(e.input.value, state.tools.phase, busy);
     e.paste.disabled = busy;
   };
-  const refreshSubs = () => {
-    const audio = isAudioFormat(state.formats, e.format.value);
-    for (const c of [e.subs, e.subsLang, e.subsFormat]) c.disabled = audio;
-    e.subs.checked = !audio && state.settings.subtitles.enabled;
-    e.audioNote.hidden = !audio;
-  };
   const showSettings = (s: Settings, force: boolean) => {
     renderSettings(e, s, force);
     shown = s;
-    refreshSubs();
+    renderSubs(e, state);
   };
   const setBusy = (on: boolean) => {
     busy = on;
@@ -260,7 +235,7 @@ export const mountInput: MountView = (root, ctx) => {
   };
 
   e.input.addEventListener('input', refreshButtons);
-  e.format.addEventListener('change', refreshSubs);
+  e.format.addEventListener('change', () => renderSubs(e, state));
   bindInput(e, ctx, append, enqueueAction(e, ctx, setBusy));
   bindOptions(e, ctx, () => state.settings, saveAction(ctx, () => showSettings(state.settings, true)));
 
@@ -268,10 +243,7 @@ export const mountInput: MountView = (root, ctx) => {
     update(next) {
       state = next;
       if (e.format.options.length === 0) fillFormats(e.format, next.formats);
-      if (next.settings.language !== lang) {
-        lang = next.settings.language;
-        view.relabel(ctx.t);
-      }
+      if (langChanged(next)) view.relabel(ctx.t);
       if (next.settings !== shown) showSettings(next.settings, false);
       renderWarning(e.warning, next.urlWarning, ctx.t);
       refreshButtons();

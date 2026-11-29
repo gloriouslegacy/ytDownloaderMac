@@ -4,7 +4,8 @@ import { playlistPosition, progressText } from '../format';
 import { codeText } from '../i18n';
 import type { AppState } from '../store';
 import type { ItemId, QueueItem, QueueProgress, QueueSnapshot } from '../types';
-import type { MountView, Translate, ViewCtx } from './ctx';
+import type { MountView, Translate } from './ctx';
+import { languageWatch, mountTemplate, reportCommandError } from './dom';
 
 export type RowAction = 'skip' | 'retry' | 'delete';
 
@@ -67,26 +68,6 @@ const TEMPLATE = `
 
 const ROW_TEMPLATE = `<div class="r-main"><div class="r-title"><span></span><span class="badge"></span></div>\
 <div class="bar"><i></i></div><div class="r-sub"><span class="st"></span><span></span></div></div><div class="r-act"></div>`;
-
-/** 정적 템플릿(사용자 값 없음)을 root 끝에 붙이고, id 조회·문구 다시 넣기(data-t)를 돌려준다. */
-function mountTemplate(root: HTMLElement, html: string) {
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html.trim();
-  const nodes = [...tpl.content.children] as HTMLElement[];
-  root.append(tpl.content);
-  const all = (sel: string) =>
-    nodes.flatMap((n) => [...(n.matches(sel) ? [n] : []), ...n.querySelectorAll<HTMLElement>(sel)]);
-  return {
-    el: <T extends HTMLElement = HTMLElement>(id: string) => all(`#${id}`)[0] as T,
-    relabel: (t: Translate) => all('[data-t]').forEach((e) => (e.textContent = t(e.dataset.t ?? ''))),
-  };
-}
-
-/** 명령 실패(CommandError)는 store 로 넘긴다. 그 밖은 예상 못 한 버그라 그대로 던진다. */
-function reportCommandError(ctx: ViewCtx, err: unknown): void {
-  if (!(err instanceof ctx.ipc.CommandError)) throw err;
-  ctx.dispatch({ kind: 'commandFailed', command: err.command, error: { code: err.code, detail: err.detail } });
-}
 
 interface Row {
   li: HTMLLIElement;
@@ -177,6 +158,7 @@ export const mountQueue: MountView = (root, ctx) => {
   const clearDone = view.el<HTMLButtonElement>('btn-clear-done');
   const summary = view.el('queue-summary');
   const rows = new Map<ItemId, Row>();
+  const langChanged = languageWatch();
   let lang = '';
 
   const run = (command: Promise<void>) => void command.catch((err: unknown) => reportCommandError(ctx, err));
@@ -204,7 +186,7 @@ export const mountQueue: MountView = (root, ctx) => {
 
   return {
     update(state) {
-      if (state.settings.language !== lang) {
+      if (langChanged(state)) {
         lang = state.settings.language;
         view.relabel(ctx.t);
       }

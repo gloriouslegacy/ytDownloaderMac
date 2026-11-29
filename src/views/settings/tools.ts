@@ -4,7 +4,8 @@ import { formatFinishedAt } from '../../format';
 import type { AppState } from '../../store';
 import type { QueueSummary, ToolId, ToolsPhase, ToolsTarget } from '../../types';
 import type { MountView, Translate } from '../ctx';
-import { applyTexts, byId, errorText, failWith, showNote } from './general';
+import { applyTexts, reportCommandError } from '../dom';
+import { byId, errorText, showNote } from './general';
 
 const JUST_NOW_MS = 60_000;
 
@@ -97,7 +98,7 @@ export const mountTools: MountView = (root, ctx) => {
       if (last) render(last);
       ctx.ipc
         .toolsUpdate(target)
-        .then((r) => ctx.dispatch({ kind: 'toolsUpdated', result: r }), failWith(ctx, 'toolsUpdate'))
+        .then((r) => ctx.dispatch({ kind: 'toolsUpdated', result: r }), (e: unknown) => reportCommandError(ctx, e))
         .finally(() => {
           pending = false;
           if (last) render(last);

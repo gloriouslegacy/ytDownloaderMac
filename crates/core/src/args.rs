@@ -179,6 +179,74 @@ fn output_template(format: Format, structured: bool) -> String {
     }
 }
 
+/// 로그에 남기면 안 되는 값을 받는 옵션(D5, V4 대비). 다음 인자나 `=` 뒤 값을 가린다.
+const SECRET_OPTIONS: [&str; 8] = [
+    "--cookies",
+    "--cookies-from-browser",
+    "--proxy",
+    "--password",
+    "--username",
+    "--video-password",
+    "--ap-password",
+    "--add-header",
+];
+/// URL 쿼리 이름(소문자)에 이 조각이 들어가면 값을 가린다.
+const SECRET_QUERY_KEYS: [&str; 5] = ["token", "key", "pass", "secret", "auth"];
+const MASK: &str = "***";
+
+/// 로그용 인자 사본: 비밀 옵션 값·URL userinfo·쿼리의 토큰류 값을 `***` 로 바꾼다.
+pub fn mask_for_log(args: &[String]) -> Vec<String> {
+    let mut hide_next = false;
+    args.iter()
+        .map(|arg| {
+            if std::mem::take(&mut hide_next) {
+                return MASK.to_string();
+            }
+            if let Some((opt, _)) = arg.split_once('=')
+                && SECRET_OPTIONS.contains(&opt)
+            {
+                return format!("{opt}={MASK}");
+            }
+            hide_next = SECRET_OPTIONS.contains(&arg.as_str());
+            mask_url(arg)
+        })
+        .collect()
+}
+
+/// `scheme://user:pass@host/path?token=x#frag` → `scheme://***@host/path?token=***#frag`.
+fn mask_url(arg: &str) -> String {
+    let Some(scheme_end) = arg.find("://") else {
+        return arg.to_string();
+    };
+    let (head, rest) = arg.split_at(scheme_end + 3);
+    let (authority, tail) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let host = match authority.rsplit_once('@') {
+        Some((_, host)) => format!("{MASK}@{host}"),
+        None => authority.to_string(),
+    };
+    let (before_frag, frag) = tail.split_at(tail.find('#').unwrap_or(tail.len()));
+    let path = match before_frag.split_once('?') {
+        Some((path, query)) => {
+            let params: Vec<String> = query.split('&').map(mask_param).collect();
+            format!("{path}?{}", params.join("&"))
+        }
+        None => before_frag.to_string(),
+    };
+    format!("{head}{host}{path}{frag}")
+}
+
+fn mask_param(param: &str) -> String {
+    let Some((key, _)) = param.split_once('=') else {
+        return param.to_string();
+    };
+    let lower = key.to_ascii_lowercase();
+    if SECRET_QUERY_KEYS.iter().any(|s| lower.contains(s)) {
+        format!("{key}={MASK}")
+    } else {
+        param.to_string()
+    }
+}
+
 fn path_str(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }

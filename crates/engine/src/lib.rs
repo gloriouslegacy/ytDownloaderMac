@@ -25,6 +25,7 @@ use history_service::HistoryService;
 use queue_runner::{FinishedHook, FinishedRecord, QueueHandle, spawn_queue};
 use settings_service::SettingsService;
 use tool_manager::{IdleProbe, ToolManager};
+pub use tool_manager::{ToolsOutcome, ToolsReport, ToolsTarget};
 
 /// 포트 6종(baseline.md D2·추가 결정). 실제 구현은 desktop 이, 가짜는 테스트가 주입한다.
 #[derive(Clone)]

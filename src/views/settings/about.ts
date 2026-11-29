@@ -1,7 +1,8 @@
 // 설정 창 정보 탭(F12·F14): 앱 버전(bootstrap 값)·[업데이트 확인]과 결과·GitHub 링크·서명 안 된 앱 안내.
 import type { AppState } from '../../store';
 import type { MountView, Translate } from '../ctx';
-import { applyTexts, byId, failWith, showNote } from './general';
+import { applyTexts, reportCommandError } from '../dom';
+import { byId, showNote } from './general';
 
 const REPO_URL = 'https://github.com/gloriouslegacy/ytDownloaderMac';
 
@@ -40,7 +41,7 @@ export const mountAbout: MountView = (root, ctx) => {
     check.disabled = true;
     ctx.ipc
       .appCheckUpdate(true)
-      .then((r) => ctx.dispatch({ kind: 'updateChecked', result: r }), failWith(ctx, 'appCheckUpdate'))
+      .then((r) => ctx.dispatch({ kind: 'updateChecked', result: r }), (e: unknown) => reportCommandError(ctx, e))
       .finally(() => {
         check.disabled = false;
       });

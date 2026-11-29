@@ -178,6 +178,29 @@ async fn skipped_item_is_not_recorded() {
 }
 
 #[tokio::test]
+async fn history_requeue_enqueues_entry_url_and_format() {
+    let f = Fakes::new();
+    installed(&f);
+    let engine = Engine::start(f.ports(), paths()).await;
+    wait_phase(&f, ToolsPhase::Ready).await;
+    f.runner.push(Script::new(0, &[]));
+    f.runner.push(Script::new(0, &[]));
+    let url = "https://youtu.be/a";
+    engine.enqueue(url, Format::Mp3).await.unwrap();
+    wait_until("history saved", || saved_history_len(&f) == 1).await;
+    let id = engine.history_list().await[0].id.clone();
+
+    let added = engine.history_requeue(&id).await.unwrap().added;
+    let queue = engine.bootstrap().await.unwrap().queue;
+    let item = queue.items.last().unwrap();
+    assert_eq!((added, item.url.as_str()), (vec![item.id], url));
+    assert_eq!(item.format, Format::Mp3);
+
+    let err = engine.history_requeue("no-such-id").await.unwrap_err();
+    assert_eq!(err.code, "NotFound");
+}
+
+#[tokio::test]
 async fn shutdown_terminates_running_item_and_cleans_up() {
     let f = Fakes::new();
     installed(&f);

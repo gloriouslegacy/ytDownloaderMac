@@ -1,7 +1,7 @@
 // F13 종료 확인 모달: app:close-requested(state.closeRequested) → [취소] closeDismissed / [종료] app_quit. root = 창 덮개 자리(main.ts 소유).
 // 문구는 data-i18n 으로 두고 언어가 바뀌면 update 에서 다시 넣는다(F10).
 import type { MountView } from './ctx';
-import { applyTexts } from './settings/general';
+import { applyTexts, languageWatch, reportCommandError } from './dom';
 
 const TEMPLATE = `
 <div class="modal-back" id="quit-modal" hidden>
@@ -16,25 +16,18 @@ const TEMPLATE = `
 </div>`;
 
 export const mountQuitModal: MountView = (root, ctx) => {
-  const { ipc } = ctx;
   root.innerHTML = TEMPLATE;
   const $ = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
 
   $('btn-quit-cancel').addEventListener('click', () => ctx.dispatch({ kind: 'closeDismissed' }));
   $('btn-quit-confirm').addEventListener('click', () =>
-    ipc.appQuit().catch((e: unknown) => {
-      if (!(e instanceof ipc.CommandError)) throw e;
-      ctx.dispatch({ kind: 'commandFailed', command: e.command, error: { code: e.code, detail: e.detail } });
-    }),
+    ctx.ipc.appQuit().catch((e: unknown) => reportCommandError(ctx, e)),
   );
 
-  let lang = '';
+  const languageChanged = languageWatch();
   return {
     update(state) {
-      if (state.settings.language !== lang) {
-        lang = state.settings.language;
-        applyTexts(root, ctx.t);
-      }
+      if (languageChanged(state)) applyTexts(root, ctx.t);
       $('quit-modal').hidden = !state.closeRequested;
     },
   };

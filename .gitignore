@@ -7,3 +7,5 @@ node_modules/
 .DS_Store
 # Claude Orchestration 로컬 파생물(커밋하지 않음, 훅이 자동 추가)
 docs/issue/dispatch-log*.md
+# Claude Orchestration 로컬 파생물(커밋하지 않음, 훅이 자동 추가)
+docs/map.md

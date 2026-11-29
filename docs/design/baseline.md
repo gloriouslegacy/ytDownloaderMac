@@ -151,3 +151,42 @@ src/ (ui, TS) ──invoke/listen──▶ src-tauri/ (desktop: 조립·명령·
 ## 추가 결정 (2026-11-30 · 메인, 3단계 착수 전)
 - D2 보강: engine 은 platform 을 모르므로 도구 설치·항목 임시 폴더에 필요한 파일 조작을 `core::ports::Fs` 포트로 둔다(create_dir_all · remove_dir_all · rename · set_executable · remove_quarantine · sha256_file · unzip_single · check_writable · exists 등). 실제 구현은 platform `fs.rs`(기존 archive·os_macos·fs_check·http::sha256_file 조합), 가짜는 engine 테스트. 포트 6종(Process·Http·Store·Fs·Clock·EventSink).
 - 체크섬 파일 줄 파서(`<hex>  <파일명>`)는 core `tools.rs`. `due_for_check` 는 last > now(시계 역행)이면 true.
+
+## 점검 (2026-11-30 · 4단계 끝, 커밋 531fa14, architect)
+결정된 것은 바꾸지 않는다. 아래는 현재 코드와 이 문서의 차이와 권장(제안)이다.
+
+### 경계·의존 [실측]
+- Cargo 의존 역행 없음: engine→core 만, platform→core 만, desktop→core·engine·platform·tauri. core 에 tokio·reqwest·tauri·std::process·std::fs 없음. engine 에 std::fs·std::process·tokio::fs/process·SystemTime 없음(`Instant::now` 는 소요 ms 측정용 — 시계 포트 대상 아님).
+- TS: `@tauri-apps/*` 는 `ipc.ts`·`native.ts` 에만(`npm run check:imports` ok). views 는 ipc·native 를 직접 import 하지 않고 `ViewCtx` 로만 받는다.
+- D1 허용 의존 표와 다름(문서 보정, 위반 아님): core 에 serde_json(표에 있음), engine 에 async-trait·serde_json(표에 없음), platform 에 async-trait·serde_json·futures-util(표에 없음). → 표에 추가로 본다.
+- D5 "포트 5개" → 추가 결정대로 6개(Fs). 각 포트에 실제+가짜 두 구현이 지금 있다.
+
+### 어긋남 (권장은 [제안], 코드 수정은 별도 발주)
+| 위치 | 설계 | 현재 | 심각도 | 권장 |
+|---|---|---|---|---|
+| engine `download_job.rs` `item start` 로그 | D5·0003 결과: 시작 인자 로그 시 V4 비밀 값 마스킹 함수 **지금 도입** | `tracing::info!(?args, …)` 그대로, 마스킹 함수 없음 | 중 — V4(쿠키·프록시) 추가 때 `--cookies`·`--password` 값이 로그 파일에 남는다 | core `args.rs` 에 `mask_for_log(&[String]) -> Vec<String>`(대상 목록 4개) + download_job 이 그 결과를 로그. 테스트 core 1개 |
+| engine `download_job.rs` 실패 로그 | D9: 한 줄 key=value | `tail = %…join("\n")` → 마지막 50줄이 여러 줄로 기록 [추정: 포매터에 이스케이프 없음] | 낮 — 로그 줄 단위 grep·상관 ID 검색이 깨진다 | `?` 로 찍거나 줄마다 `line=` 별도 이벤트 |
+| desktop `commands.rs::history_requeue` | 명령은 위임만(모듈 규칙) | 기록 목록을 받아 id 로 찾고 enqueue — 조회 로직이 desktop 에 있음 | 낮 — V2 예약이 "기록 다시 받기"를 쓸 때 같은 조회를 또 만든다 | engine `api.rs` 에 `history_requeue(id)` 로 이동 |
+| desktop → `ytd_engine::tool_manager::{ToolsOutcome, ToolsTarget}` | engine 공개 진입점은 `Engine` 메서드 | 내부 모듈 경로 직접 참조(모듈이 테스트 때문에 pub) | 낮 | `lib.rs` 에서 `pub use` 재수출 후 desktop 은 그 경로만 |
+| V1 새 포맷 수정 파일 | D5: core 2 + i18n 2 = 4 | core `format.rs`·`args.rs` + `src/types.ts`(Format 유니언) + i18n 2 = 5파일, 2모듈 | 낮(문서 보정) | 이 수치로 문서 갱신. types.ts 는 Rust 와 같은 발주 규칙이라 그대로 |
+
+### 줄 수 (D8, `wc -l`·스크래치 스크립트 실측)
+- 파일 500 초과 0, 350 초과 0. **350 도달**: engine `tests/queue.rs`(350). 근접(≥300): engine `tool_manager.rs` 332·core `tests/queue.rs` 332·platform `tests/http.rs` 305.
+- 함수 50 초과: ui `views/input.ts::mountInput` 54 · engine `download_job.rs::Output::push` 53(대부분 match) · core `tools.rs::sources` 67(표 match, 80 예외 안) · 테스트 `store.test.ts::boot` 174(픽스처 리터럴)·core `tests/queue.rs::t4_1…` 54·core `tests/types.rs::queue_snapshot_round_trip` 53. 정확히 50: engine `lib.rs::Engine::start`·`tool_manager.rs::attempt`·core `queue.rs::apply`.
+- 모듈 본문 합계: core 1,728 · engine 2,086 · platform 973 · desktop 636 · ui(테스트 제외 TS) 2,838.
+- 5단계 결함 수정이 몰릴 곳 = `tool_manager.rs`(332)·`download_job.rs`(292)·`views/input.ts`(280). 선분할 후보: `tool_manager.rs` 의 진행·이벤트 발행(`on_progress`·`emit`·`load_versions`, ~50줄)을 `tool_manager/report.rs` 로, engine `tests/queue.rs` 는 다음 테스트부터 `tests/queue_more.rs` 에.
+
+### 중복 정리 위치 [제안]
+| 묶음 | 현재 | 제안 위치 | 이유 |
+|---|---|---|---|
+| 창 시작 코드 | `main.ts`·`settings.ts` 가 logError·onMissing·applyLanguage·bindTabs·START_FAILED·showStartFailed·connect·start 를 거의 같게 두 벌(~100줄) | `src/boot.ts`: `boot({window, mount, sideEffect?})` | 시작 순서(F10 버퍼 재생 등)가 바뀔 때 두 곳을 같이 고쳐야 한다 |
+| 템플릿 붙이기·문구 다시 넣기 | `mountTemplate` 3벌(input·queue·log, input 판은 data-ta 추가) + `settings/general.ts::applyTexts` 를 메인 창 view(history·banners·quit-modal)와 main.ts 가 import | `src/views/dom.ts`(mountTemplate 하나 + applyTexts·byId) | 설정 패널 파일에 메인 창 공용 헬퍼가 있어 의존이 꼬였다 |
+| 명령 실패 → store | `reportCommandError`(input·queue)·`commandFail`(banners)·`send`(history)·`failWith`(general) 5벌 | `views/dom.ts` 또는 `views/ctx.ts` 옆 `views/report.ts` 하나 | CommandError 처리 규칙이 바뀌면 5곳 |
+| 언어 변경 감시 | `settings.language !== lang` 6벌(input·queue·banners·history·quit-modal·toast) | `views/dom.ts` 의 `onLanguage(ctx)` 헬퍼 | 같은 이유 |
+- 단순 대안: `views/settings/general.ts` 의 공용 헬퍼를 그대로 두고 mountTemplate 만 거기로 합치기 — 파일 1개 덜 생기나 설정 패널 변경 축과 섞인다. 새 파일 1개(`views/dom.ts`) 쪽을 권장.
+
+### 5단계 하네스 위치 [제안]
+- **권장: 새 워크스페이스 멤버 `crates/e2e`(ytd-e2e, bin, publish=false)** — 의존 core·engine·platform·tokio, tauri 없음. 실제 포트 6종(EventSink 는 stdout 기록) + `Paths{app_data: 임시, platform: Linux}` 로 `Engine::start` → 도구 설치 → 포맷 7종 enqueue → drained 대기 → skip/stop_all/shutdown 후 `pgrep` 잔존 0 확인. 실행 `cargo run -p ytd-e2e -- <출력 폴더> <URL>`, `cargo test` 기본 대상에 들지 않게 bin 으로만.
+- 대안 `src-tauri/examples/e2e.rs`: 새 크레이트·안내 파일이 필요 없다. 대신 tauri·webkit2gtk 를 함께 빌드해야 하고, desktop 은 bin 크레이트라 `main.rs` 조립 코드를 재사용할 수 없어 어차피 Ports 조립을 다시 쓴다 → 얻는 것이 적다.
+- 기각: engine `tests/` 에서 platform 을 dev-dependency 로 — engine↔platform 무관 원칙(D1)을 테스트 경로로 깬다.
+- 조립 코드 중복(~15줄)은 받아들인다. 두 번째 조립 루트가 생겨도 공용 조립 함수를 둘 크레이트가 없다(engine·platform 서로 모름).

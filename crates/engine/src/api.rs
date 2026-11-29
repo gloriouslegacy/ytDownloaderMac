@@ -206,6 +206,16 @@ impl Engine {
         self.history.clear().await.map_err(|e| e.to_dto())
     }
 
+    /// F7 [다시 큐에]: 기록의 URL·포맷을 현재 설정으로 F3 `enqueue`. 없는 id 는 `NotFound`.
+    pub async fn history_requeue(&self, id: &str) -> Result<EnqueueResult, ErrorDto> {
+        let entry = self.history.list().await.into_iter().find(|e| e.id == id);
+        let Some(entry) = entry else {
+            tracing::debug!(id, "history requeue: no such entry");
+            return Err(code("NotFound"));
+        };
+        self.enqueue(&entry.url, entry.format).await
+    }
+
     /// [파인더에서 보기] 대상. 경로가 없으면 `NotFound`.
     pub async fn history_reveal_target(&self, id: &str) -> Result<PathBuf, ErrorDto> {
         self.history.reveal_target(id).await.map_err(|e| e.to_dto())

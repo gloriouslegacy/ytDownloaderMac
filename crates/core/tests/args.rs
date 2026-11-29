@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use ytd_core::args::{ToolPaths, build};
+use ytd_core::args::{ToolPaths, build, mask_for_log};
 use ytd_core::format::{Format, FormatKind};
 use ytd_core::options::{ItemOptions, SubtitleFormat, SubtitleOptions};
 
@@ -250,4 +250,41 @@ fn t5_6_tool_locations_and_output_protocol() {
             "after_move:[ytd-file] %(filepath)s",
         ]
     );
+}
+
+fn strs(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn mask_for_log_hides_secret_option_values() {
+    let secrets = [
+        ("--cookies", "/c.txt"),
+        ("--cookies-from-browser", "chrome"),
+        ("--proxy", "socks5://p"),
+        ("--password", "pw"),
+        ("--username", "me"),
+        ("--video-password", "vp"),
+        ("--ap-password", "ap"),
+        ("--add-header", "Authorization:Bearer x"),
+    ];
+    for (opt, value) in secrets {
+        let a = strs(&[opt, value, "-f", "ba/b"]);
+        assert_eq!(mask_for_log(&a), strs(&[opt, "***", "-f", "ba/b"]), "{opt}");
+    }
+    let a = strs(&["--proxy=http://u:p@h", "--cookies=/c.txt"]);
+    assert_eq!(mask_for_log(&a), strs(&["--proxy=***", "--cookies=***"]));
+}
+
+#[test]
+fn mask_for_log_hides_url_userinfo_and_token_query() {
+    let url = "https://user:pass@example.com/v?v=abc&access_token=t1&API_KEY=k#frag";
+    let masked = "https://***@example.com/v?v=abc&access_token=***&API_KEY=***#frag";
+    assert_eq!(mask_for_log(&strs(&["--", url])), strs(&["--", masked]));
+}
+
+#[test]
+fn mask_for_log_keeps_build_output_without_secrets() {
+    let a = args(Format::Best, &options());
+    assert_eq!(mask_for_log(&a), a);
 }
