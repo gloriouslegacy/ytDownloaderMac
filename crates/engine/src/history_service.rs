@@ -9,10 +9,10 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
-use ytd_core::dto::ErrorDto;
+use ytd_core::dto::{ErrorDto, Event, HistoryChanged};
 use ytd_core::format::Format;
 use ytd_core::history::{self, HistoryEntry, MAX_ENTRIES};
-use ytd_core::ports::{Clock, Fs, FsError, Loaded, Store, StoreError};
+use ytd_core::ports::{Clock, EventSink, Fs, FsError, Loaded, Store, StoreError};
 
 use crate::Ports;
 
@@ -50,6 +50,7 @@ pub struct HistoryService {
     store: Arc<dyn Store>,
     fs: Arc<dyn Fs>,
     clock: Arc<dyn Clock>,
+    sink: Arc<dyn EventSink>,
     entries: Mutex<Vec<HistoryEntry>>,
     seq: AtomicU64,
 }
@@ -77,6 +78,7 @@ impl HistoryService {
             store: ports.store.clone(),
             fs: ports.fs.clone(),
             clock: ports.clock.clone(),
+            sink: ports.sink.clone(),
             entries: Mutex::new(entries),
             seq: AtomicU64::new(0),
         }
@@ -156,6 +158,7 @@ impl HistoryService {
         }
     }
 
+    /// 저장한 뒤 성공·실패와 무관하게 메모리 목록으로 `history:changed` 를 낸다(F7).
     async fn save(&self, entries: &[HistoryEntry]) -> Result<(), HistoryError> {
         let started = Instant::now();
         let saved = match serde_json::to_value(entries) {
@@ -168,6 +171,10 @@ impl HistoryService {
                 message: e.to_string(),
             }),
         };
+        self.sink.emit(Event::HistoryChanged(HistoryChanged {
+            entries: entries.to_vec(),
+            save_failed: saved.is_err(),
+        }));
         if let Err(e) = saved {
             tracing::warn!(file = FILE, error = %e, "history save failed, keeping in-memory history");
             return Err(HistoryError::Save(e));

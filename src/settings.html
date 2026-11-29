@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="app.title">ytDownloader</title>
+<!-- 설정 창: 아이콘 탭·id 는 prototype/settings.html. 패널(section)은 각 view 가 만들고 settings.ts 가 그릇에 붙인다. -->
+<script type="module" src="./settings.ts"></script>
+</head>
+<body>
+<div class="main-win" id="settings-window">
+  <nav class="icon-tabs" role="tablist">
+    <button class="itab on" id="stab-general" data-panel="spanel-general" role="tab">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-i18n="settings.tab.general"></span></button>
+    <button class="itab" id="stab-defaults" data-panel="spanel-defaults" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span data-i18n="settings.tab.defaults"></span></button>
+    <button class="itab" id="stab-tools" data-panel="spanel-tools" role="tab">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg><span data-i18n="settings.tab.tools"></span></button>
+    <button class="itab" id="stab-about" data-panel="spanel-about" role="tab">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span data-i18n="settings.tab.about"></span></button>
+  </nav>
+  <main style="flex:1;min-height:0;overflow:auto">
+    <div id="root-general"></div>
+    <div id="root-defaults"></div>
+    <div id="root-tools"></div>
+    <div id="root-about"></div>
+  </main>
+  <div id="toast-slot"></div>
+</div>
+</body>
+</html>

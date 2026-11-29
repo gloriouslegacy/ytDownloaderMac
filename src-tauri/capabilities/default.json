@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "main·settings 웹뷰 권한(docs/design/ipc-and-platform.md 웹뷰 권한 절). fs·shell·http 금지.",
+  "windows": ["main", "settings"],
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "clipboard-manager:allow-read-text",
+    "dialog:allow-open",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://github.com/gloriouslegacy/ytDownloaderMac/*" }]
+    }
+  ]
+}

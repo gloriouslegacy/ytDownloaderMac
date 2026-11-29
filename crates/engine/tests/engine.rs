@@ -123,6 +123,7 @@ async fn start_installs_tools_then_finished_items_are_recorded() {
     assert_eq!(boot.tools.phase, ToolsPhase::Ready);
     assert_eq!(boot.tools.ytdlp_checked_at, Some(T0));
     assert_eq!((boot.history.len(), boot.formats.len()), (2, 7));
+    assert_eq!(boot.bin_dir, "/app/bin");
 }
 
 #[tokio::test]

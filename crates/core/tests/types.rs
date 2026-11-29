@@ -5,11 +5,12 @@ use std::path::PathBuf;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use ytd_core::dto::{
-    AppUpdate, Event, FailureReason, ItemId, ItemState, QueueItem, QueueSnapshot, QueueSummary,
-    ToolId, ToolsPhase, ToolsState,
+    AppUpdate, Bootstrap, Event, FailureReason, HistoryChanged, ItemId, ItemState, QueueItem,
+    QueueSnapshot, QueueSummary, ToolId, ToolsPhase, ToolsState,
 };
 use ytd_core::format::{Format, FormatKind};
 use ytd_core::options::{ItemOptions, SubtitleFormat, SubtitleOptions};
+use ytd_core::settings::Settings;
 
 fn round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T, expected: Value) {
     let json = serde_json::to_value(value).unwrap();
@@ -183,6 +184,33 @@ fn tools_state_round_trip() {
 }
 
 #[test]
+fn bootstrap_serializes_bin_dir() {
+    let boot = Bootstrap {
+        settings: Settings::defaults(PathBuf::from("/downloads")),
+        formats: vec![],
+        tools: ToolsState {
+            phase: ToolsPhase::Ready,
+            progress: BTreeMap::new(),
+            error: None,
+            versions: BTreeMap::new(),
+            ytdlp_checked_at: None,
+        },
+        queue: QueueSnapshot {
+            items: vec![],
+            paused: false,
+            summary: QueueSummary::default(),
+        },
+        history: vec![],
+        app_version: "0.1.0".into(),
+        bin_dir: "/app/bin".into(),
+    };
+    let json = serde_json::to_value(&boot).unwrap();
+    assert_eq!(json["binDir"], "/app/bin");
+    let back: Bootstrap = serde_json::from_value(json).unwrap();
+    assert_eq!(back, boot);
+}
+
+#[test]
 fn event_name_and_payload() {
     let event = Event::AppUpdate(AppUpdate {
         version: "0.2.0".into(),
@@ -192,5 +220,18 @@ fn event_name_and_payload() {
     assert_eq!(
         serde_json::to_value(&event).unwrap(),
         json!({"version": "0.2.0", "url": "https://example.invalid/r"})
+    );
+}
+
+#[test]
+fn history_changed_event_name_and_payload() {
+    let event = Event::HistoryChanged(HistoryChanged {
+        entries: vec![],
+        save_failed: true,
+    });
+    assert_eq!(event.name(), "history:changed");
+    assert_eq!(
+        serde_json::to_value(&event).unwrap(),
+        json!({"entries": [], "saveFailed": true})
     );
 }

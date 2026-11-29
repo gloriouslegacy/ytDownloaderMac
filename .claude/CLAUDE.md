@@ -10,7 +10,7 @@ Windows 전용 ytDownloader(WPF) 의 macOS 판. Tauri 2(Rust) + Vanilla TypeScri
 ## 명령 (Linux 개발 PC)
 - Rust 테스트: `cargo test -p ytd-core -p ytd-engine -p ytd-platform`
 - 데스크톱 컴파일 확인: `cargo check -p ytd-desktop` (webkit2gtk-4.1 dev 필요)
-- macOS 타깃 컴파일 확인(C5 완화): `CC_aarch64_apple_darwin=clang CC_x86_64_apple_darwin=clang cargo check --workspace --target aarch64-apple-darwin` (x86_64-apple-darwin 도 같게). 의존·기능 추가 때마다 돌린다
+- macOS 타깃 컴파일 확인(C5 완화): `CC_aarch64_apple_darwin=clang cargo check --workspace --exclude ytd-desktop --target aarch64-apple-darwin` (x86_64 도 같게). desktop 은 알림 플러그인이 macOS SDK 를 요구해 최종 macOS CI 에서만 확인. 의존·기능 추가 때마다 돌린다
 - 정적 검사: `cargo fmt --all --check` · `cargo clippy --workspace --exclude ytd-desktop -- -D warnings`
 - TS: `npm test`(vitest) · `npm run typecheck`(tsc strict) · `npm run check:imports`
 - macOS 빌드·릴리스는 GitHub Actions 최종 1회만(요구사항 C5). 평소에 워크플로를 돌리지 않는다.

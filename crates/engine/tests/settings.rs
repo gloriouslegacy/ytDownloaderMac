@@ -101,6 +101,20 @@ async fn out_of_range_is_rejected_without_saving() {
 }
 
 #[tokio::test]
+async fn max_n_outside_u16_or_null_is_out_of_range() {
+    let fakes = Fakes::new();
+    let svc = SettingsService::load(&fakes.ports(), &paths()).await;
+
+    for bad in [json!(-1), json!(70000), json!(null)] {
+        let err = svc.update(&json!({ "maxN": bad })).await.unwrap_err();
+        assert_eq!(rejected(err), ("OutOfRange", "maxN".into()), "{bad}");
+    }
+    let err = svc.update(&json!({"maxN": "5"})).await.unwrap_err();
+    assert_eq!(rejected(err), ("Invalid", "maxN".into()));
+    assert!(fakes.store.get(FILE).is_none());
+}
+
+#[tokio::test]
 async fn wrong_type_is_rejected_as_invalid_with_key() {
     let fakes = Fakes::new();
     let svc = SettingsService::load(&fakes.ports(), &paths()).await;

@@ -14,11 +14,24 @@
       {
         "label": "main",
         "title": "ytDownloader",
+        "url": "index.html",
         "width": 900,
         "height": 640,
         "dragDropEnabled": false
+      },
+      {
+        "label": "settings",
+        "title": "Settings",
+        "url": "settings.html",
+        "width": 640,
+        "height": 560,
+        "visible": false,
+        "dragDropEnabled": false
       }
-    ]
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'"
+    }
   },
   "bundle": {
     "active": true,

@@ -8,4 +8,17 @@ publish.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+ytd-core.workspace = true
+ytd-engine = { path = "../crates/engine" }
+ytd-platform = { path = "../crates/platform" }
 tauri = { version = "2", features = [] }
+tauri-plugin-notification = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["local-time"] }
+tracing-appender = "0.2"

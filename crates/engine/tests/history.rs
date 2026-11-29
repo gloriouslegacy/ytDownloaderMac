@@ -5,6 +5,7 @@ mod support;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
+use ytd_core::dto::{Event, HistoryChanged};
 use ytd_core::format::Format;
 use ytd_core::history::HistoryEntry;
 use ytd_core::ports::{Loaded, Store};
@@ -124,6 +125,34 @@ async fn save_failure_returns_error_and_keeps_memory() {
 
     assert!(matches!(err, HistoryError::Save(_)));
     assert_eq!(svc.list().await.len(), 1);
+    let changed = HistoryChanged {
+        entries: svc.list().await,
+        save_failed: true,
+    };
+    assert_eq!(fakes.sink.events(), vec![Event::HistoryChanged(changed)]);
+}
+
+#[tokio::test]
+async fn add_remove_clear_emit_history_changed() {
+    let fakes = Fakes::new();
+    let svc = HistoryService::load(&fakes.ports()).await;
+    let a = add(&svc, "/downloads/a.mp4").await;
+    let b = add(&svc, "/downloads/b.mp4").await;
+    svc.remove(&a.id).await.unwrap();
+    let _ = svc.remove("nope").await;
+    svc.clear().await.unwrap();
+
+    let lists = vec![vec![a.clone()], vec![b.clone(), a], vec![b], vec![]];
+    let expected: Vec<Event> = lists
+        .into_iter()
+        .map(|entries| {
+            Event::HistoryChanged(HistoryChanged {
+                entries,
+                save_failed: false,
+            })
+        })
+        .collect();
+    assert_eq!(fakes.sink.events(), expected, "no event for unknown id");
 }
 
 #[tokio::test]

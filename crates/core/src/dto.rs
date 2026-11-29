@@ -207,6 +207,15 @@ pub struct CloseRequested {
     pub running: bool,
 }
 
+/// `history:changed` 페이로드(F7): 기록 추가·삭제·전체 삭제 뒤 메모리 목록(최신이 앞).
+/// 저장 실패여도 목록을 싣고 `save_failed` 로 알린다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryChanged {
+    pub entries: Vec<HistoryEntry>,
+    pub save_failed: bool,
+}
+
 /// `bootstrap` 명령 반환.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -218,6 +227,8 @@ pub struct Bootstrap {
     /// 최신이 앞.
     pub history: Vec<HistoryEntry>,
     pub app_version: String,
+    /// 도구 설치 폴더(앱 데이터 `bin/`, 설정 도구 탭 표시용).
+    pub bin_dir: String,
 }
 
 /// Rust → TS 이벤트. 직렬화 결과는 페이로드만, 이름은 `name()`.
@@ -231,6 +242,7 @@ pub enum Event {
     ItemFinished(ItemFinished),
     QueueDrained(QueueDrained),
     SettingsChanged(Settings),
+    HistoryChanged(HistoryChanged),
     AppUpdate(AppUpdate),
     CloseRequested(CloseRequested),
 }
@@ -245,6 +257,7 @@ impl Event {
             Event::ItemFinished(_) => "item:finished",
             Event::QueueDrained(_) => "queue:drained",
             Event::SettingsChanged(_) => "settings:changed",
+            Event::HistoryChanged(_) => "history:changed",
             Event::AppUpdate(_) => "app:update",
             Event::CloseRequested(_) => "app:close-requested",
         }

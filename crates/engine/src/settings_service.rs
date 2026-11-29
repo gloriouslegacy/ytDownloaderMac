@@ -168,18 +168,26 @@ fn encode(settings: &Settings) -> Result<Value, StoreError> {
     Ok(value)
 }
 
-/// 현재 값에 patch 를 키마다 병합하며 역직렬화해 본다. 처음 실패한 키가 `Invalid` 의 key.
+/// 현재 값에 patch 를 키마다 병합하며 역직렬화해 본다. 처음 실패한 키가 거부의 key.
+/// `maxN` 의 u16 밖 숫자·null(TS NaN 직렬화)은 `OutOfRange`, 그 밖 실패는 `Invalid`.
 fn apply(current: &Settings, patch: &Value) -> Result<Settings, SettingsUpdateError> {
     let invalid = |key: &str| SettingsUpdateError::Rejected {
         code: "Invalid",
         key: key.into(),
+    };
+    let rejected = |key: &str, value: &Value| match value {
+        Value::Number(_) | Value::Null if key == "maxN" => SettingsUpdateError::Rejected {
+            code: "OutOfRange",
+            key: key.into(),
+        },
+        _ => invalid(key),
     };
     let fields = patch.as_object().ok_or_else(|| invalid("patch"))?;
     let mut merged = encode(current).map_err(SettingsUpdateError::Save)?;
     let mut next = current.clone();
     for (key, value) in fields {
         merge(&mut merged[key.as_str()], value);
-        next = serde_json::from_value(merged.clone()).map_err(|_| invalid(key))?;
+        next = serde_json::from_value(merged.clone()).map_err(|_| rejected(key, value))?;
     }
     Ok(next)
 }

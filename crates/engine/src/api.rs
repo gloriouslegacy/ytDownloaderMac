@@ -66,6 +66,7 @@ impl Engine {
             queue: self.queue.snapshot().await?,
             history: self.history.list().await,
             app_version: APP_VERSION.into(),
+            bin_dir: self.paths.app_data.join("bin").display().to_string(),
         })
     }
 

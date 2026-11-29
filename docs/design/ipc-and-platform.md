@@ -102,3 +102,8 @@ S3·S7·S8·S9·S10·S11, Q1, C4(서명 없음)·C5(Linux 개발, macOS CI 최�
 - 포트 시그니처(crates/core/src/ports.rs 가 원본): Http `resolve_redirect`·`get_text`·`download(url, dest, progress)`, Store `load → Missing|Corrupt|Value`(Corrupt 면 구현이 .bak 이동)·`save`, Clock `now → UnixMillis(i64)`, EventSink `emit(Event)`(반환 없음). ProcHandle `wait`·`terminate` 는 `&self`.
 - 진행 이벤트 `speed` 는 yt-dlp 원문 문자열, `eta` 는 남은 초(u32). 표기 변환은 TS(F6).
 - `settings:changed` 이벤트와 bootstrap DTO(Settings·HistoryEntry)는 settings·history 구현 발주에서 dto 에 추가.
+- desktop macOS 타깃 check (2026-11-30 · s4_desk): 알림 플러그인 → notify-rust → mac-notification-sys 가 build.rs 에서 macOS SDK(Cocoa.h)를 요구해 Linux 에서 실패. notification 의존만 뺀 사본은 통과(우리 코드는 macOS 타깃 컴파일 OK). 메인 결정: desktop 의 macOS 컴파일 확인은 최종 macOS CI(C5)로 넘기고, Linux 에서는 core·engine·platform 만 macOS 타깃 check. dialog 플러그인이 tauri-plugin-fs 를 의존으로 끌어오지만 등록·권한 부여는 하지 않는다(규칙 "fs 플러그인 금지"는 등록·capabilities 기준).
+- 이벤트 추가 (2026-11-30 · 메인 결정): `history:changed` `{entries: HistoryEntry[], saveFailed: bool}` — 기록 추가·삭제·전체 삭제 때. saveFailed 면 TS 토스트 "기록을 저장하지 못했어요"(F7). 설정 저장 실패는 settings_update 오류 SaveFailed → 토스트(F9).
+- 화면 조각 계약: src/views/ctx.ts(MountView·ViewCtx) — view 는 ipc 로 명령, dispatch 로 결과, 낙관적 갱신 없음.
+- 구현 확정 (2026-11-30 · s4_life): CSP 에 `connect-src 'self' ipc: http://ipc.localhost` 추가(Tauri 2 IPC). 메인 창 설정 버튼은 웹뷰 창 권한 대신 `open_settings` 명령(Rust 가 창 보이기·포커스)으로 — 배선 발주에서 추가. 앱 메뉴의 직접 만든 항목(Settings…·Quit)은 영문 고정(Rust 는 사용자 문구를 갖지 않는 규칙의 예외 — 5단계 점검 때 재검토). Edit 메뉴는 macOS 표준 항목.
+- 구현 확정 (2026-11-30 · s4_wire_b): bootstrap 반환에 `binDir`(도구 설치 폴더) 추가, 명령 `open_settings`(인자 없음, settings 창 show+focus, 오류 NotFound·Io, F9) 추가. 설정 창 도구 탭은 AppState.binDir 을 쓴다(메인 결정 — bootstrap 재호출 대신).

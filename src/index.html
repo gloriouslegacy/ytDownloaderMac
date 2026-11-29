@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="app.title">ytDownloader</title>
+<!-- 메인 창: 뼈대·id 는 prototype/main.html. 화면 조각은 main.ts 가 자리(slot)에 붙인다(display:contents 로 .content 의 간격을 유지). -->
+<script type="module" src="./main.ts"></script>
+</head>
+<body>
+<div class="main-win" id="main-window">
+  <main class="content">
+    <div class="toolbar"><span class="sum"><button class="btn sm" id="link-settings" data-i18n="main.settings"></button></span></div>
+    <div id="banner-slot" style="display:contents"></div>
+    <div id="input-slot" style="display:contents"></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab on" id="tab-queue" data-panel="panel-queue" role="tab" data-i18n="tab.queue"></button>
+      <button class="tab" id="tab-history" data-panel="panel-history" role="tab" data-i18n="tab.history"></button>
+    </nav>
+    <div id="queue-slot" style="display:contents"></div>
+    <section class="panel" id="panel-history" role="tabpanel" hidden></section>
+  </main>
+  <div id="modal-slot"></div>
+  <div id="toast-slot"></div>
+</div>
+</body>
+</html>
