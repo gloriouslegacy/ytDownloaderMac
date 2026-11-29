@@ -11,7 +11,7 @@
 | src/logging.rs | tracing 초기화(app_log_dir, 일 회전 7개, key=value, 로컬 시각), log_ui(target=ui, 2KB 상한 clip) |
 | tauri.conf.json | 번들 ID io.github.gloriouslegacy.ytdownloadermac·창 2개(main 900x640, settings 숨김 시작, dragDropEnabled false)·CSP(connect-src ipc:)·targets dmg/app, minimumSystemVersion 12.0. universal 은 빌드 명령 --target 으로(.github) |
 | capabilities/default.json | 웹뷰 권한(core·notification·clipboard 읽기·dialog open·opener URL 은 릴리스 저장소 범위) |
-| icons/ | `npx tauri icon` 생성물(현재 임시 단색 — 실제 아이콘으로 교체 예정) |
+| icons/ | 원본 icons/icon.svg(파란 둥근 사각형 + 흰 다운로드 화살표) → `npx tauri icon src-tauri/icons/icon.svg -o src-tauri/icons` 생성물 |
 테스트: cargo test·check·clippy -p ytd-desktop (Linux, webkit2gtk-4.1 dev 필요). 단위 테스트는 순수 함수만(close_action·menu_labels·clip). 동작 확인은 Linux 실행 + macOS 수동 점검
 macOS 타깃 확인: Linux 에서 불가(mac-notification-sys 가 macOS SDK 요구) — 최종 macOS CI 에서만
 규칙: 명령 함수는 위임만. 새 명령·이벤트는 src/types.ts·ipc.ts 와 같은 발주에서. fs·shell·http 플러그인 등록·권한 금지(dialog 가 fs 를 의존으로 끌어오는 것은 허용). 종료 때 Engine::shutdown 필수. 메뉴 직접 항목 라벨만 Rust 안 ko/en 표(사용자 문구 규칙의 예외). release 빌드 전 dist/ 필요.

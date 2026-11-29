@@ -74,4 +74,4 @@ npm run tauri build -- --target universal-apple-darwin
 
 ## 라이선스
 
-(정해지지 않음 — 추후 추가)
+MIT 라이선스입니다. 전문은 [LICENSE](LICENSE)를 보세요.
