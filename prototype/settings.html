@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ytDownloader 설정 창 (목업)</title>
+<!--
+  버리는 목업: 설정 창 (메인 창에서 ⌘, 로 연다). 시나리오 S2·S8·S9·S10, C4.
+  macOS 환경설정 스타일: 상단 아이콘 탭 4개. 값은 바꾸는 즉시 저장되는 것으로 가정(저장 버튼 없음).
+  가짜 데이터·클릭 전환만. 외부 리소스 없음. 주요 요소 id 는 F 명세 '화면' 칸에서 참조한다.
+  #demo-controls 는 상태 전환용 목업 장치이며 앱 화면이 아니다.
+-->
+<style>
+:root{--bg:#e3e3e8;--win:#f5f5f7;--surface:#fff;--fg:#1d1d1f;--muted:#6e6e73;--line:#d2d2d7;--soft:#ececf0;--accent:#007aff;--accent-fg:#fff;--warn:#c9341f;--shadow:rgba(0,0,0,.22);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111113;--win:#1e1e20;--surface:#2a2a2d;--fg:#f2f2f7;--muted:#98989f;--line:#3a3a3e;--soft:#333337;--accent:#0a84ff;--warn:#ff6a5c;--shadow:rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111113;--win:#1e1e20;--surface:#2a2a2d;--fg:#f2f2f7;--muted:#98989f;--line:#3a3a3e;--soft:#333337;--accent:#0a84ff;--warn:#ff6a5c;--shadow:rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue","Apple SD Gothic Neo",sans-serif;padding:12px 16px 40px}
+button,input,select{font:inherit;color:inherit}
+.muted{color:var(--muted)}
+.warn-text{color:var(--warn)}
+.demo{max-width:640px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;font-size:12px;border:1px dashed var(--muted);border-radius:8px;padding:6px 10px}
+.demo b{margin-right:auto;color:var(--muted);font-weight:600}
+.win{width:640px;max-width:100%;margin:0 auto;background:var(--win);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px var(--shadow);overflow:hidden}
+.titlebar{display:flex;align-items:center;padding:10px 14px 0}
+.lights{display:flex;gap:8px;width:80px}
+.lights span{width:12px;height:12px;border-radius:50%;background:#ff5f57}
+.lights span+span{background:#febc2e}.lights span+span+span{background:#28c840}
+.titlebar h1{flex:1;margin:0;text-align:center;font-size:13px;font-weight:600}
+.titlebar i{width:80px}
+.icon-tabs{display:flex;justify-content:center;gap:4px;padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.itab{display:flex;flex-direction:column;align-items:center;gap:2px;width:84px;padding:5px 0;border:0;border-radius:7px;background:none;color:var(--muted);cursor:pointer;font-size:11px}
+.itab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.itab.on{background:var(--soft);color:var(--accent)}
+.panel{padding:20px 28px 24px}
+.form{display:grid;grid-template-columns:150px 1fr;gap:12px 14px;align-items:baseline}
+.form>.lbl{text-align:right}
+.form .full{grid-column:1/-1}
+.field{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
+.note{font-size:12px;color:var(--muted);margin:2px 0 0;flex-basis:100%}
+.note.warn-text{color:var(--warn)}
+select,input[type=text],input[type=number]{padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+input[type=text],input[type=number]{width:60px}
+.seg{display:inline-flex;background:var(--soft);border-radius:7px;padding:2px}
+.seg label{padding:2px 14px;border-radius:5px;cursor:pointer}
+.seg input{display:none}
+.seg label:has(input:checked){background:var(--surface);box-shadow:0 1px 2px var(--shadow);font-weight:600}
+code{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:2px 8px;font:12px ui-monospace,Menlo,monospace;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 11px;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:default}
+.desc{margin:0 0 16px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--muted)}
+.tools{display:flex;flex-direction:column;gap:10px}
+.tool{display:grid;grid-template-columns:90px 1fr auto;gap:4px 12px;align-items:center;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.tool b{font-size:13px}
+.about{text-align:center}
+.app-icon{width:72px;height:72px;margin:0 auto 10px;border-radius:16px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.app-icon svg{width:36px;height:36px;fill:none;stroke:var(--accent-fg);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.about h2{margin:0;font-size:16px}
+.about p{margin:6px 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<aside id="demo-controls" class="demo" aria-label="목업 데모 컨트롤">
+  <b>목업 데모 컨트롤 (앱 화면 아님)</b>
+  <label><input type="checkbox" id="demo-notify-denied" checked> 알림 권한 거부</label>
+  <label><input type="checkbox" id="demo-downloading"> 다운로드 중</label>
+  <a href="main.html">← 메인 창 목업</a>
+</aside>
+
+<div class="win" id="settings-window">
+  <header class="titlebar">
+    <div class="lights"><span></span><span></span><span></span></div>
+    <h1 id="settings-title">일반</h1>
+    <i></i>
+  </header>
+
+  <nav class="icon-tabs" role="tablist">
+    <button class="itab on" id="stab-general" data-panel="spanel-general" role="tab">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>일반</button>
+    <button class="itab" id="stab-defaults" data-panel="spanel-defaults" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>다운로드 기본값</button>
+    <button class="itab" id="stab-tools" data-panel="spanel-tools" role="tab">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>도구</button>
+    <button class="itab" id="stab-about" data-panel="spanel-about" role="tab">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>정보</button>
+  </nav>
+
+  <!-- 일반: S8·S9 -->
+  <section class="panel" id="spanel-general" role="tabpanel">
+    <div class="form">
+      <span class="lbl">언어</span>
+      <div class="field"><select id="set-language"><option selected>한국어</option><option>English</option></select></div>
+
+      <span class="lbl">테마</span>
+      <div class="field"><span class="seg" id="set-theme">
+        <label><input type="radio" name="theme" value="" checked>시스템</label>
+        <label><input type="radio" name="theme" value="light">라이트</label>
+        <label><input type="radio" name="theme" value="dark">다크</label>
+      </span></div>
+
+      <span class="lbl">완료 알림</span>
+      <div class="field">
+        <label><input type="checkbox" id="set-notify" checked> 항목 완료·실패, 큐 전체 종료 때 알림</label>
+        <p class="note warn-text" id="notify-denied-note">macOS 알림 권한이 꺼져 있어 앱 안에서만 표시합니다. 시스템 설정 › 알림 › ytDownloader 에서 허용할 수 있습니다.</p>
+      </div>
+
+      <span class="lbl">기본 저장 폴더</span>
+      <div class="field">
+        <code id="set-save-path" title="/Users/me/Downloads">~/Downloads</code>
+        <button class="btn" id="btn-set-change-folder">변경…</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 다운로드 기본값: S9 -->
+  <section class="panel" id="spanel-defaults" role="tabpanel" hidden>
+    <p class="desc" id="defaults-desc">메인 화면 옵션의 초깃값입니다. 큐에 넣은 항목은 넣는 순간의 값으로 고정되므로, 여기서 바꿔도 이미 큐에 있는 항목은 그대로입니다.</p>
+    <div class="form">
+      <span class="lbl">기본 포맷</span>
+      <div class="field"><select id="set-default-format">
+        <optgroup label="영상">
+          <option selected>최고화질 (mp4)</option><option>1080p (mp4)</option><option>720p (mp4)</option><option>480p (mp4)</option>
+        </optgroup>
+        <optgroup label="음원">
+          <option>mp3</option><option>오디오 원본</option><option>FLAC</option>
+        </optgroup>
+      </select></div>
+
+      <span class="lbl">자막</span>
+      <div class="field">
+        <label><input type="checkbox" id="set-subs"> 자막 받기</label>
+        <input type="text" id="set-subs-lang" value="ko" aria-label="자막 언어">
+        <select id="set-subs-format" aria-label="자막 형식"><option>srt</option><option>vtt</option></select>
+        <p class="note">영상 포맷에서만 별도 파일로 받습니다.</p>
+      </div>
+
+      <span class="lbl">썸네일</span>
+      <div class="field"><label><input type="checkbox" id="set-thumbnail"> 썸네일 이미지 저장</label></div>
+
+      <span class="lbl">폴더</span>
+      <div class="field"><label><input type="checkbox" id="set-structured"> 구조화 폴더 (채널·재생목록별)</label></div>
+
+      <span class="lbl">재생목록·채널</span>
+      <div class="field">
+        <label>최근 <input type="number" id="set-max-n" value="5" min="1"> 개까지</label>
+        <label><input type="checkbox" id="set-single-only"> 단일 영상만 (재생목록 무시)</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 도구: S1·S2 -->
+  <section class="panel" id="spanel-tools" role="tabpanel" hidden>
+    <div class="tools">
+      <div class="tool" id="tool-ytdlp">
+        <b>yt-dlp</b>
+        <div><span id="tool-ytdlp-version">2026.11.20</span><br><span class="muted" id="tool-ytdlp-checked">마지막 확인: 오늘 09:12 · 하루 1회 자동 확인</span></div>
+        <button class="btn" id="btn-update-ytdlp">지금 업데이트</button>
+      </div>
+      <div class="tool" id="tool-ffmpeg">
+        <b>ffmpeg</b>
+        <div><span id="tool-ffmpeg-version">7.1</span> <span class="muted">(ffprobe 포함)</span><br><span class="muted" id="btn-update-ffmpeg-note">[업데이트]: ffmpeg·ffprobe·deno 함께 업데이트(없으면 설치)</span></div>
+        <button class="btn" id="btn-update-ffmpeg">업데이트</button>
+      </div>
+      <div class="tool" id="tool-deno">
+        <b>deno</b>
+        <div><span id="tool-deno-version">2.5.6</span> <span class="muted">(ffmpeg [업데이트]로 함께 갱신)</span></div>
+        <span></span>
+      </div>
+      <p class="note warn-text" id="tools-busy-note" hidden>다운로드가 진행 중이라 도구를 교체할 수 없습니다. 큐가 끝난 뒤 다시 시도하세요.</p>
+      <div class="form">
+        <span class="lbl">설치 경로</span>
+        <div class="field"><code id="tool-install-path">~/Library/Application Support/ytDownloader/bin</code></div>
+      </div>
+      <p class="note">업데이트에 실패하면 기존 도구를 그대로 씁니다.</p>
+    </div>
+  </section>
+
+  <!-- 정보: S10·C4 -->
+  <section class="panel about" id="spanel-about" role="tabpanel" hidden>
+    <div class="app-icon"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></div>
+    <h2>ytDownloader</h2>
+    <p class="muted" id="about-version">버전 1.1.0 (Universal · Apple Silicon/Intel)</p>
+    <p><button class="btn" id="btn-check-update">업데이트 확인</button></p>
+    <p class="muted" id="check-update-result" hidden>새 버전 v1.2.0 이 있습니다. 메인 창 배너에서 릴리스 페이지를 열 수 있습니다.</p>
+    <p><a href="#" id="about-github">github.com/gloriouslegacy/ytDownloader</a></p>
+    <p class="note" id="about-unsigned-note">서명되지 않은 앱이라 처음 열 때는 Finder 에서 우클릭 → 열기를 선택해야 합니다.</p>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// 아이콘 탭
+document.querySelectorAll('.itab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.itab').forEach(x => {
+    x.classList.toggle('on', x === t);
+    $(x.dataset.panel).hidden = x !== t;
+  });
+  $('settings-title').textContent = t.textContent.trim();
+});
+
+// 테마: 바로 적용
+document.querySelectorAll('input[name=theme]').forEach(r => r.onchange = () => {
+  if (r.value) document.documentElement.dataset.theme = r.value;
+  else delete document.documentElement.dataset.theme;
+});
+
+// 데모: 알림 권한 거부 / 다운로드 중
+$('demo-notify-denied').onchange = e => $('notify-denied-note').hidden = !e.target.checked;
+$('demo-downloading').onchange = e => {
+  $('btn-update-ytdlp').disabled = $('btn-update-ffmpeg').disabled = e.target.checked;
+  $('tools-busy-note').hidden = !e.target.checked;
+};
+
+$('btn-check-update').onclick = () => $('check-update-result').hidden = false;
+$('about-github').onclick = e => e.preventDefault();
+</script>
+</body>
+</html>

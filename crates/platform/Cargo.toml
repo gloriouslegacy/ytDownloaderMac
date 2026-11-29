@@ -1,0 +1,14 @@
+[package]
+name = "ytd-platform"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+ytd-core.workspace = true
+tokio = { workspace = true, features = ["process", "fs"] }
+reqwest = { workspace = true, features = ["native-tls", "stream"] }
+sha2.workspace = true
+zip = { workspace = true, features = ["deflate"] }
+libc.workspace = true
+tracing.workspace = true
