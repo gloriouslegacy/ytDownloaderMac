@@ -26,7 +26,10 @@ pub const PROGRESS_TEMPLATE: &str = "download:[download] %(progress._percent_str
 /// 후처리 진행. `--print` 가 quiet 를 켜 `[Merger]` 등 줄이 안 나올 수 있어 변환 단계는 이 줄로 잡는다.
 pub const POST_TEMPLATE: &str =
     "postprocess:[ytd-post] %(progress.status)s %(progress.postprocessor)s";
-pub const ITEM_MARKER: &str = "before_dl:[ytd-item] %(playlist_index)s/%(n_entries)s %(title)s";
+/// `n/m 재생목록제목<TAB>영상제목`. 재생목록이 아니면 재생목록 제목이 빈칸(`|` 기본값).
+/// 제목 안 공백과 구분하려 탭으로 나누고, 해석은 첫 탭 기준(progress::parse_line).
+pub const ITEM_MARKER: &str =
+    "before_dl:[ytd-item] %(playlist_index)s/%(n_entries)s %(playlist_title|)s\t%(title)s";
 pub const FILE_MARKER: &str = "after_move:[ytd-file] %(filepath)s";
 
 /// 파일명용 제목 필드. title 은 표시·메타데이터 삽입에 그대로 두고 이 복사본만 바꾼다.

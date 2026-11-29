@@ -147,3 +147,7 @@ src/ (ui, TS) ──invoke/listen──▶ src-tauri/ (desktop: 조립·명령·
 - 4 크레이트 구조(core·engine·platform·src-tauri) + src(ui) 승인. 번들 ID `io.github.gloriouslegacy.ytdownloadermac`.
 - D10 자동 검사: cargo fmt --check, cargo clippy -D warnings, tsc strict, import 방향 grep 검사 채택. ESLint 도입 안 함(도입 조건: TS 규칙 위반이 리뷰에서 반복될 때).
 - 모듈 안내 파일 전체 적용(require-md) 켬, 모듈 5개.
+
+## 추가 결정 (2026-11-30 · 메인, 3단계 착수 전)
+- D2 보강: engine 은 platform 을 모르므로 도구 설치·항목 임시 폴더에 필요한 파일 조작을 `core::ports::Fs` 포트로 둔다(create_dir_all · remove_dir_all · rename · set_executable · remove_quarantine · sha256_file · unzip_single · check_writable · exists 등). 실제 구현은 platform `fs.rs`(기존 archive·os_macos·fs_check·http::sha256_file 조합), 가짜는 engine 테스트. 포트 6종(Process·Http·Store·Fs·Clock·EventSink).
+- 체크섬 파일 줄 파서(`<hex>  <파일명>`)는 core `tools.rs`. `due_for_check` 는 last > now(시계 역행)이면 true.

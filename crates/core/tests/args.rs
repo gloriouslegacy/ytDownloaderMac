@@ -217,6 +217,13 @@ fn t5_5_max_n_and_single_only() {
     o.single_only = true;
     let a = args(Format::Best, &o);
     assert!(has(&a, "--no-playlist"));
+    // 재생목록 계속 진행은 yt-dlp 기본 ignoreerrors=only_download 몫이다. -i 는 자막·후처리 실패를
+    // 성공으로 바꿔 F5 와 어긋나므로 넣지 않는다(process-control.md s3_marker).
+    for single_only in [false, true] {
+        o.single_only = single_only;
+        let a = args(Format::Best, &o);
+        assert!(!has(&a, "--ignore-errors") && !has(&a, "-i"));
+    }
     // 이미 있는 파일은 다시 받지 않는다.
     assert!(has(&a, "--no-overwrites"));
 }
@@ -239,7 +246,7 @@ fn t5_6_tool_locations_and_output_protocol() {
     assert_eq!(
         values(&a, "--print"),
         [
-            "before_dl:[ytd-item] %(playlist_index)s/%(n_entries)s %(title)s",
+            "before_dl:[ytd-item] %(playlist_index)s/%(n_entries)s %(playlist_title|)s\t%(title)s",
             "after_move:[ytd-file] %(filepath)s",
         ]
     );

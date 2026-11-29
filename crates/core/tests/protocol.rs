@@ -13,6 +13,7 @@ fn sample(field: &str) -> &'static str {
     match field {
         "playlist_index" => "2",
         "n_entries" => "5",
+        "playlist_title|" => "My List",
         "title" => "My Title",
         "filepath" => "/Users/a/Downloads/x.mp4",
         "progress._percent_str" => " 42.0%",
@@ -73,6 +74,7 @@ fn templates_round_trip_through_parse_line() {
         ProgressEvent::Item {
             index: Some(2),
             count: Some(5),
+            playlist_title: Some("My List".into()),
             title: Some("My Title".into()),
         },
         ProgressEvent::File {

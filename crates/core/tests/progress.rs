@@ -59,31 +59,38 @@ fn t6_1_finished_and_template_lines() {
     );
 }
 
+fn item(
+    n_of_m: (Option<u32>, Option<u32>),
+    playlist: Option<&str>,
+    title: Option<&str>,
+) -> Option<ProgressEvent> {
+    Some(ProgressEvent::Item {
+        index: n_of_m.0,
+        count: n_of_m.1,
+        playlist_title: playlist.map(String::from),
+        title: title.map(String::from),
+    })
+}
+
 #[test]
 fn t6_1_playlist_n_of_m() {
     assert_eq!(
-        parse_line("[ytd-item] 2/5 My Video Title"),
-        Some(ProgressEvent::Item {
-            index: Some(2),
-            count: Some(5),
-            title: Some("My Video Title".into())
-        })
+        parse_line("[ytd-item] 2/5 My List\tMy Video Title"),
+        item((Some(2), Some(5)), Some("My List"), Some("My Video Title"))
     );
+    // 단일 영상: 재생목록 제목 빈칸. 영상 제목 속 탭은 첫 탭 뒤라 제목에 남는다.
+    assert_eq!(
+        parse_line("[ytd-item] NA/NA \tSingle\tPart"),
+        item((None, None), None, Some("Single\tPart"))
+    );
+    // 탭 없는 마커는 전부 영상 제목.
     assert_eq!(
         parse_line("[ytd-item] NA/NA Single"),
-        Some(ProgressEvent::Item {
-            index: None,
-            count: None,
-            title: Some("Single".into())
-        })
+        item((None, None), None, Some("Single"))
     );
     assert_eq!(
         parse_line("[download] Downloading item 3 of 12"),
-        Some(ProgressEvent::Item {
-            index: Some(3),
-            count: Some(12),
-            title: None
-        })
+        item((Some(3), Some(12)), None, None)
     );
 }
 

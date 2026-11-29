@@ -124,6 +124,49 @@ pub trait Store: Send + Sync {
     async fn save(&self, name: &str, value: &serde_json::Value) -> Result<(), StoreError>;
 }
 
+/// `FsError` 종류. 쓰기 검사(F3·F9)는 Missing·NotDirectory·NotWritable 을 구분한다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FsErrorKind {
+    Missing,
+    NotDirectory,
+    /// 권한 거부(TCC 포함)·쓰기 검사 임시 파일 생성 실패.
+    NotWritable,
+    /// zip 손상·멤버 없음·상한 초과·위험 항목(F1 "압축 해제 실패").
+    Extract,
+    /// 그 밖의 입출력 실패.
+    Io,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("fs {kind:?}: {}: {message}", path.display())]
+pub struct FsError {
+    pub kind: FsErrorKind,
+    pub path: PathBuf,
+    pub message: String,
+}
+
+/// 도구 설치(staging → 검증 → 해제 → 0755 → quarantine → rename)·항목 임시 폴더·저장 폴더 쓰기 검사·
+/// 시작 시 staging 청소에 쓰는 파일 조작(baseline.md 추가 결정).
+#[async_trait]
+pub trait Fs: Send + Sync {
+    async fn create_dir_all(&self, path: &Path) -> Result<(), FsError>;
+    /// 없으면 성공.
+    async fn remove_dir_all(&self, path: &Path) -> Result<(), FsError>;
+    /// 같은 볼륨 안 원자 교체(대상이 있으면 덮어쓴다).
+    async fn rename(&self, from: &Path, to: &Path) -> Result<(), FsError>;
+    /// 권한 0755.
+    async fn set_executable(&self, path: &Path) -> Result<(), FsError>;
+    /// macOS `com.apple.quarantine` 제거, 속성이 없거나 다른 OS 면 성공.
+    async fn remove_quarantine(&self, path: &Path) -> Result<(), FsError>;
+    /// 소문자 hex 64자.
+    async fn sha256_file(&self, path: &Path) -> Result<String, FsError>;
+    /// zip 에서 파일 이름이 `exe_name` 인 멤버 하나를 `dest` 에 0755 로 꺼낸다.
+    async fn unzip_single(&self, zip: &Path, exe_name: &str, dest: &Path) -> Result<(), FsError>;
+    /// 폴더에 실제 임시 파일을 만들고 지워 본다.
+    async fn check_writable(&self, dir: &Path) -> Result<(), FsError>;
+    async fn exists(&self, path: &Path) -> Result<bool, FsError>;
+}
+
 pub trait Clock: Send + Sync {
     fn now(&self) -> UnixMillis;
 }

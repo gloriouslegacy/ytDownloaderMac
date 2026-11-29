@@ -65,3 +65,8 @@ LineSink = Box<dyn Fn(Stream /*Out|Err*/, String) + Send + Sync>
 - 변환 단계: `--progress-template "postprocess:[ytd-post] %(progress.status)s %(progress.postprocessor)s"` → Stage::Converting. MetadataParser 는 다운로드 전에 돌므로 제외. MoveFiles 등도 잠깐 변환 중으로 보일 수 있음 [추정].
 - 구조화 폴더: ytd_uploader·ytd_playlist 복사본에 파일명과 같은 대체 규칙, 폴더 단계별 `.255B`. 재생목록 아닌 항목의 `//` 는 engine 이 경로 정규화.
 - queue:drained 는 큐가 비지 않음→빔 전이 때 판정, 직전 이후 완료·실패 0 이면 생략(F8 변경).
+
+## 구현 확정 (2026-11-30 · s3_marker)
+- ITEM 마커: `before_dl:[ytd-item] %(playlist_index)s/%(n_entries)s %(playlist_title|)s<TAB>%(title)s`. 재생목록 항목 제목은 playlist_title, 없으면 영상 제목.
+- `--ignore-errors` 는 넣지 않는다(메인 결정): yt-dlp 기본 ignoreerrors=only_download 로 재생목록은 이미 계속 진행, -i 는 자막·후처리 실패를 성공으로 바꿔 F5 와 어긋남.
+- Partial 의 N 은 마커의 n_entries(전체 수) 기준(추출 단계 실패는 마커가 안 찍힘).

@@ -80,6 +80,9 @@ pub struct Queue {
     paused: bool,
     /// 현재 실행 구간 번호. 큐가 빌 때마다(`queue:drained` 생략 포함) 1 증가.
     run: u32,
+    /// 이번 구간에 끝난 완료·실패 수. 항목 목록과 따로 세어 ClearDone 이 집계를 줄이지 않는다.
+    run_done: u32,
+    run_failed: u32,
 }
 
 impl Queue {
@@ -200,8 +203,14 @@ impl Queue {
             }
         };
         let reason = match &e.state {
-            ItemState::Done { .. } => None,
-            ItemState::Failed { reason } => Some(reason.clone()),
+            ItemState::Done { .. } => {
+                self.run_done += 1;
+                None
+            }
+            ItemState::Failed { reason } => {
+                self.run_failed += 1;
+                Some(reason.clone())
+            }
             _ => return true,
         };
         fx.push(Effect::Emit(Event::ItemFinished(ItemFinished {
@@ -247,6 +256,10 @@ impl Queue {
             return false;
         };
         let mut e = self.entries.remove(i);
+        // 이번 구간 실패를 다시 받으면 실패 집계에서 뺀다(끝난 상태만 센다).
+        if e.run == self.run && matches!(e.state, ItemState::Failed { .. }) {
+            self.run_failed -= 1;
+        }
         e.state = ItemState::Waiting;
         e.skip = false;
         self.entries.push(e);
@@ -276,14 +289,10 @@ impl Queue {
     /// 큐가 비었을 때: 이번 구간에 끝난 완료·실패 수로 `queue:drained` 를 만들고 구간을 넘긴다.
     /// 둘 다 0 이면(건너뜀·삭제만) 이벤트 없이 구간만 넘긴다(F8).
     fn drain(&mut self) -> Option<Effect> {
-        let mut counts = QueueDrained { done: 0, failed: 0 };
-        for e in self.entries.iter().filter(|e| e.run == self.run) {
-            match e.state {
-                ItemState::Done { .. } => counts.done += 1,
-                ItemState::Failed { .. } => counts.failed += 1,
-                _ => {}
-            }
-        }
+        let counts = QueueDrained {
+            done: std::mem::take(&mut self.run_done),
+            failed: std::mem::take(&mut self.run_failed),
+        };
         self.run += 1;
         (counts.done + counts.failed > 0).then_some(Effect::Emit(Event::QueueDrained(counts)))
     }

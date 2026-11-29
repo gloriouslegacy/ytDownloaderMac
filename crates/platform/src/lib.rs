@@ -3,6 +3,7 @@
 
 pub mod archive;
 pub mod clock;
+pub mod fs;
 pub mod fs_check;
 pub mod http;
 pub mod os_macos;

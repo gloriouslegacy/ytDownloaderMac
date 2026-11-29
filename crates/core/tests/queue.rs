@@ -300,3 +300,33 @@ fn title_update_and_stale_exit_ignored() {
     q.apply(done(1));
     assert_eq!(q.apply(done(1)), [], "already finished");
 }
+
+#[test]
+fn drained_counts_survive_clear_done_while_running() {
+    let mut q = Queue::new();
+    q.apply(add(&[1, 2, 3]));
+    q.apply(done(1));
+    q.apply(done(2));
+    q.apply(Input::ClearDone);
+    let fx = q.apply(done(3));
+    let drained = QueueDrained { done: 3, failed: 0 };
+    assert_eq!(
+        emitted(&fx, "queue:drained"),
+        [Event::QueueDrained(drained)]
+    );
+}
+
+#[test]
+fn drained_counts_final_state_after_retry_in_same_run() {
+    let mut q = Queue::new();
+    q.apply(add(&[1, 2]));
+    q.apply(failed(1, unavailable()));
+    q.apply(Input::Retry(ItemId(1)));
+    q.apply(done(2));
+    let fx = q.apply(done(1));
+    let drained = QueueDrained { done: 2, failed: 0 };
+    assert_eq!(
+        emitted(&fx, "queue:drained"),
+        [Event::QueueDrained(drained)]
+    );
+}

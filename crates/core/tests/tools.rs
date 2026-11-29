@@ -1,5 +1,7 @@
 use ytd_core::dto::ToolId;
-use ytd_core::tools::{Arch, Os, Platform, Resolved, ToolSource, due_for_check, sources};
+use ytd_core::tools::{
+    Arch, Os, Platform, Resolved, ToolSource, due_for_check, parse_checksum, sources,
+};
 
 const HOUR_MS: i64 = 60 * 60 * 1000;
 
@@ -175,4 +177,72 @@ fn t2_2_due_for_check_24h() {
     assert!(due_for_check(Some(now - 24 * HOUR_MS), now));
     assert!(!due_for_check(Some(now - 24 * HOUR_MS + 1), now));
     assert!(due_for_check(None, now));
+}
+
+/// 시계가 뒤로 가 마지막 확인이 미래면 다시 확인한다(baseline.md 추가 결정).
+#[test]
+fn t2_2_due_for_check_clock_backwards() {
+    let now = 1_800_000_000_000;
+    assert!(due_for_check(Some(now + 1), now));
+    assert!(due_for_check(Some(now + 30 * HOUR_MS), now));
+    assert!(!due_for_check(Some(now), now));
+}
+
+const HEX_A: &str = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
+const HEX_B: &str = "0000000000000000000000000000000000000000000000000000000000000001";
+
+#[test]
+fn checksum_sums_file_picks_asset_line() {
+    let text = format!(
+        "{HEX_B}  yt-dlp\n{HEX_A}  yt-dlp_macos\n{HEX_B}  yt-dlp_macos.zip\n{HEX_B} *yt-dlp.exe\n"
+    );
+    assert_eq!(
+        parse_checksum(&text, "yt-dlp_macos").as_deref(),
+        Some(HEX_A)
+    );
+    assert_eq!(parse_checksum(&text, "yt-dlp.exe").as_deref(), Some(HEX_B));
+    assert_eq!(parse_checksum(&text, "yt-dlp_linux"), None);
+}
+
+#[test]
+fn checksum_binary_marker_crlf_and_uppercase() {
+    let upper = HEX_A.to_ascii_uppercase();
+    let text = format!("{upper} *deno-aarch64-apple-darwin.zip\r\n");
+    assert_eq!(
+        parse_checksum(&text, "deno-aarch64-apple-darwin.zip").as_deref(),
+        Some(HEX_A)
+    );
+}
+
+#[test]
+fn checksum_single_line_sidecars() {
+    let deno = format!("{HEX_A}  deno-x86_64-apple-darwin.zip\n");
+    assert_eq!(
+        parse_checksum(&deno, "deno-x86_64-apple-darwin.zip").as_deref(),
+        Some(HEX_A)
+    );
+    assert_eq!(parse_checksum(&deno, "ffmpeg.zip"), None);
+    let hex_only = format!("  {HEX_A}\n\n");
+    assert_eq!(
+        parse_checksum(&hex_only, "ffmpeg.zip").as_deref(),
+        Some(HEX_A)
+    );
+}
+
+#[test]
+fn checksum_rejects_bad_hex_and_empty() {
+    let short = &HEX_A[..63];
+    let non_hex = format!("{}g", &HEX_A[..63]);
+    for text in [
+        String::new(),
+        "\n \n".to_owned(),
+        format!("{short}  ffmpeg.zip"),
+        format!("{non_hex}  ffmpeg.zip"),
+        format!("{HEX_A}0  ffmpeg.zip"),
+        non_hex,
+        format!("{HEX_A}  ffmpeg.zip.sig"),
+        format!("ffmpeg.zip  {HEX_A}"),
+    ] {
+        assert_eq!(parse_checksum(&text, "ffmpeg.zip"), None, "{text:?}");
+    }
 }

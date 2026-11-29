@@ -15,10 +15,13 @@ pub enum ProgressEvent {
         /// 남은 초. `Unknown`·`--:--` 이면 없음.
         eta: Option<u32>,
     },
-    /// 재생목록·채널 n/m. `[ytd-item] 2/5 제목` 마커 또는 기본 `[download] Downloading item 2 of 5`.
+    /// 재생목록·채널 n/m. `[ytd-item] 2/5 목록<TAB>제목` 마커 또는 기본 `[download] Downloading item 2 of 5`.
     Item {
         index: Option<u32>,
         count: Option<u32>,
+        /// 재생목록·채널 제목. 단일 영상이면 없음.
+        playlist_title: Option<String>,
+        /// 하위(또는 단일) 영상 제목.
         title: Option<String>,
     },
     /// `[ytd-file] <경로>` 마커 — 옮겨진 최종 파일 경로.
@@ -63,21 +66,25 @@ pub fn parse_line(line: &str) -> Option<ProgressEvent> {
         return Some(ProgressEvent::Item {
             index: Some(n.trim().parse().ok()?),
             count: Some(m.trim().parse().ok()?),
+            playlist_title: None,
             title: None,
         });
     }
     parse_download(rest)
 }
 
-/// `2/5 제목` — 단일 영상이면 `NA/NA 제목`.
+/// `2/5 목록<TAB>제목` — 단일 영상이면 `NA/NA <TAB>제목`. 탭이 없으면 전부 영상 제목.
+/// 첫 탭에서 나눠, 영상 제목에 탭이 있어도 재생목록 제목은 그대로다.
 fn parse_item_marker(rest: &str) -> Option<ProgressEvent> {
-    let (n_of_m, title) = rest.split_once(' ').unwrap_or((rest, ""));
+    let (n_of_m, titles) = rest.split_once(' ').unwrap_or((rest, ""));
     let (n, m) = n_of_m.split_once('/')?;
-    let title = title.trim();
+    let (playlist, title) = titles.split_once('\t').unwrap_or(("", titles));
+    let non_empty = |s: &str| Some(s.trim().to_string()).filter(|s| !s.is_empty());
     Some(ProgressEvent::Item {
         index: n.parse().ok(),
         count: m.parse().ok(),
-        title: (!title.is_empty()).then(|| title.to_string()),
+        playlist_title: non_empty(playlist),
+        title: non_empty(title),
     })
 }
 

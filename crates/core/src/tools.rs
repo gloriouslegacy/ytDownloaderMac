@@ -1,4 +1,4 @@
-//! 도구 소스 표·Location 파서·24시간 판정 (F1·F2, docs/design/tools-provisioning.md).
+//! 도구 소스 표·Location 파서·체크섬 파일 파서·24시간 판정 (F1·F2, docs/design/tools-provisioning.md).
 
 use crate::dto::{ToolId, UnixMillis};
 
@@ -210,7 +210,30 @@ fn dir_segment<'a>(location: &'a str, host: &str, path: &str, asset: &str) -> Op
     (valid && tail == asset).then_some(seg)
 }
 
-/// 마지막 확인 후 24시간 이상 지났거나 기록이 없으면 true(`now - last >= 24h`).
+/// 마지막 확인 후 24시간 이상 지났거나 기록이 없거나 시계가 역행했으면(`last > now`) true.
 pub fn due_for_check(last: Option<UnixMillis>, now: UnixMillis) -> bool {
-    last.is_none_or(|last| now.saturating_sub(last) >= DAY_MS)
+    last.is_none_or(|last| last > now || now.saturating_sub(last) >= DAY_MS)
+}
+
+/// 체크섬 파일 본문 → `asset_name` 의 SHA-256(소문자 hex 64자). 형식: `SHA2-256SUMS`(줄마다
+/// `<hex>  <파일명>`, 바이너리 표시 `*<파일명>` 허용), `.sha256sum`·`.sha256`(같은 한 줄, 또는 hex 만 한 줄).
+/// 일치 줄이 없거나 hex 가 64자 16진수가 아니면 None.
+pub fn parse_checksum(text: &str, asset_name: &str) -> Option<String> {
+    let is_hex = |s: &str| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    if let [only] = lines[..]
+        && is_hex(only)
+    {
+        return Some(only.to_ascii_lowercase());
+    }
+    lines.iter().find_map(|line| {
+        let (hex, name) = line.split_once(char::is_whitespace)?;
+        let name = name.trim_start();
+        let name = name.strip_prefix('*').unwrap_or(name);
+        (name == asset_name && is_hex(hex)).then(|| hex.to_ascii_lowercase())
+    })
 }
