@@ -8,7 +8,7 @@ import { initState, reduce, type Action, type AppState } from './store';
 import { applyTheme } from './theme';
 import type { AppEvent, Language } from './types';
 import type { View, ViewCtx } from './views/ctx';
-import { applyTexts } from './views/settings/general';
+import { applyTexts } from './views/dom';
 
 const $ = (id: string) => document.getElementById(id)!;
 

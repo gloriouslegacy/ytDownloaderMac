@@ -115,3 +115,4 @@ S3·S7·S8·S9·S10·S11, Q1, C4(서명 없음)·C5(Linux 개발, macOS CI 최�
 - [실측] `tauri.conf.json` 에 universal 설정은 없다(번들 targets dmg·app, minimumSystemVersion 12.0). Universal 은 빌드 명령 `--target universal-apple-darwin` 몫 → 6단계 release.yml 에서 지정해야 한다(src-tauri 안내 파일 표의 "universal" 문구는 오해 소지).
 - [제안] `history_requeue` 의 기록 조회를 engine 으로(→ baseline 점검 표). desktop 이 `ytd_engine::tool_manager::{ToolsOutcome, ToolsTarget}` 를 내부 모듈 경로로 참조 — engine `lib.rs` 재수출 권장.
 - desktop macOS 타깃 check 는 최종 CI 로 넘김(위 확정) — 6단계 release.yml 에 desktop `cargo check --target aarch64-apple-darwin` 단계를 빌드 앞에 두면 실패 위치가 빨리 보인다 [제안].
+- 구현 확정 (2026-11-30 · s5_polish): 앞의 "메뉴 직접 항목 영문 고정" 결정을 대체 — 설정…/종료 라벨은 Rust 안 ko/en 표(menu_labels), settings:changed 의 언어 변화 때 메뉴 재구성(MenuSink). Edit 하위 메뉴 제목·앱 이름은 영문 유지. log_ui 메시지 2KB 상한.

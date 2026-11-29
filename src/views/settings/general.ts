@@ -6,9 +6,6 @@ import type { Language, SettingsPatch, Theme } from '../../types';
 import type { MountView, Translate, ViewCtx } from '../ctx';
 import { applyTexts, reportCommandError } from '../dom';
 
-// shortcut: boot.ts 가 아직 여기서 applyTexts 를 import 한다, boot.ts 가 '../dom' 으로 바뀌면 이 줄을 지운다.
-export { applyTexts };
-
 /** `<group>.<code>` 문구. 카탈로그에 없으면(t 가 키를 그대로 돌려줌) "알 수 없는 오류 (code)". */
 export function errorText(t: Translate, group: string, code: string, params?: Record<string, string | number>): string {
   const key = `${group}.${code}`;

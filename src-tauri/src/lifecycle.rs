@@ -1,12 +1,16 @@
 //! 종료 흐름(F13, docs/design/process-control.md 종료 흐름): 창 닫기·⌘Q·ExitRequested 를 가로채
 //! 진행 중이면 `app:close-requested` 로 TS 모달을 띄우고, 아니면 `Engine::shutdown` 후 종료한다.
-//! 설정 창 닫기는 숨김. 앱 메뉴(설정 ⌘, · 직접 만든 Quit ⌘Q)도 여기서 만든다.
+//! 설정 창 닫기는 숨김. 앱 메뉴(설정 ⌘, · 직접 만든 Quit ⌘Q)도 여기서 만든다 — 직접 항목은
+//! 설정 언어로(F10), 언어가 바뀌면 `MenuSink` 가 메뉴를 다시 만든다.
 
+use std::sync::Mutex;
 use std::time::Instant;
 
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Window, WindowEvent, Wry};
 use ytd_core::dto::{CloseRequested, Event};
+use ytd_core::ports::EventSink;
+use ytd_core::settings::Language;
 use ytd_engine::Engine;
 
 const SETTINGS_WINDOW: &str = "settings";
@@ -30,10 +34,19 @@ fn close_action(running: bool) -> CloseAction {
     }
 }
 
+/// 직접 만든 메뉴 항목 (설정, 종료) 라벨. 메뉴는 웹뷰 밖이라 "Rust 는 사용자 문구를 갖지 않는다"의 예외.
+fn menu_labels(language: Language) -> (&'static str, &'static str) {
+    match language {
+        Language::Ko => ("설정…", "종료"),
+        Language::En => ("Settings…", "Quit"),
+    }
+}
+
 /// 앱 메뉴: 설정(⌘,)·숨기기·Quit(⌘Q), 입력창 ⌘C·⌘V 용 편집 메뉴.
-pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let settings = MenuItem::with_id(app, MENU_SETTINGS, "Settings…", true, Some("CmdOrCtrl+,"))?;
-    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit", true, Some("CmdOrCtrl+Q"))?;
+pub fn menu(app: &AppHandle, language: Language) -> tauri::Result<Menu<Wry>> {
+    let (settings, quit) = menu_labels(language);
+    let settings = MenuItem::with_id(app, MENU_SETTINGS, settings, true, Some("CmdOrCtrl+,"))?;
+    let quit = MenuItem::with_id(app, MENU_QUIT, quit, true, Some("CmdOrCtrl+Q"))?;
     let app_menu = Submenu::with_items(
         app,
         "ytDownloader",
@@ -68,6 +81,48 @@ pub fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         MENU_QUIT => request_quit(app, "menu"),
         MENU_SETTINGS => show_settings(app),
         _ => {}
+    }
+}
+
+/// engine 이벤트를 그대로 넘기면서 `settings:changed` 의 언어가 바뀌면 메뉴를 다시 만든다.
+pub struct MenuSink {
+    app: AppHandle,
+    inner: Box<dyn EventSink>,
+    /// 지금 메뉴의 언어. 빌더는 `Language::default()` 로 만든다(main).
+    language: Mutex<Language>,
+}
+
+impl MenuSink {
+    pub fn new(app: AppHandle, inner: Box<dyn EventSink>) -> Self {
+        Self {
+            app,
+            inner,
+            language: Mutex::new(Language::default()),
+        }
+    }
+
+    /// 언어가 지금 메뉴와 다르면 다시 만든다(시작 시 설정 언어·변경 시). 실패하면 이전 메뉴 유지.
+    pub fn set_language(&self, language: Language) {
+        {
+            let mut current = self.language.lock().expect("menu language mutex poisoned");
+            if *current == language {
+                return;
+            }
+            *current = language;
+        }
+        // 잠금을 푼 뒤 만든다: 메뉴 작업은 메인 스레드를 기다릴 수 있다.
+        if let Err(e) = menu(&self.app, language).and_then(|m| self.app.set_menu(m)) {
+            tracing::warn!(op = "menu", ?language, error = %e, "rebuild app menu failed");
+        }
+    }
+}
+
+impl EventSink for MenuSink {
+    fn emit(&self, event: Event) {
+        if let Event::SettingsChanged(settings) = &event {
+            self.set_language(settings.language);
+        }
+        self.inner.emit(event);
     }
 }
 
@@ -151,5 +206,11 @@ mod tests {
     #[test]
     fn idle_or_waiting_only_quits_immediately() {
         assert_eq!(close_action(false), CloseAction::Quit);
+    }
+
+    #[test]
+    fn menu_labels_follow_language() {
+        assert_eq!(menu_labels(Language::Ko), ("설정…", "종료"));
+        assert_eq!(menu_labels(Language::En), ("Settings…", "Quit"));
     }
 }

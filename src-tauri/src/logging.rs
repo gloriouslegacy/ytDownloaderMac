@@ -1,6 +1,7 @@
 //! tracing 초기화(docs/design/baseline.md D9): app_log_dir 에 일 회전·7개 보관, 한 줄 key=value.
 //! 프런트 로그(`log_ui`)는 같은 파일에 `target=ui` 로 남긴다.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::path::Path;
 
@@ -68,8 +69,25 @@ pub fn init(log_dir: &Path, timer: Timer) {
     }
 }
 
+/// `log_ui` 메시지 길이 상한(바이트). 넘는 부분은 잘라 표시한다.
+const UI_MESSAGE_MAX: usize = 2048;
+
+/// 상한을 넘으면 문자 경계에서 자르고 잘린 바이트 수를 붙인다.
+fn clip(message: &str) -> Cow<'_, str> {
+    if message.len() <= UI_MESSAGE_MAX {
+        return Cow::Borrowed(message);
+    }
+    let kept = message.floor_char_boundary(UI_MESSAGE_MAX);
+    Cow::Owned(format!(
+        "{}…[truncated {} bytes]",
+        &message[..kept],
+        message.len() - kept
+    ))
+}
+
 /// `log_ui` 명령: 웹뷰 로그 한 줄. 메시지는 Debug 표기로 남겨 줄바꿈이 한 줄 형식을 깨지 않게 한다.
 pub fn ui(level: &str, message: &str) -> Result<(), ErrorDto> {
+    let message = clip(message);
     match level {
         "error" => tracing::error!(target: "ui", msg = ?message),
         "warn" => tracing::warn!(target: "ui", msg = ?message),
@@ -83,4 +101,24 @@ pub fn ui(level: &str, message: &str) -> Result<(), ErrorDto> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn short_message_is_kept() {
+        let m = "a".repeat(UI_MESSAGE_MAX);
+        assert_eq!(clip(&m), m);
+    }
+
+    #[test]
+    fn long_message_is_cut_at_char_boundary_and_marked() {
+        let m = "가".repeat(UI_MESSAGE_MAX); // 3바이트 문자, 2048 은 경계가 아님
+        let clipped = clip(&m);
+        let (kept, mark) = clipped.split_once('…').unwrap();
+        assert_eq!(kept.len(), 2046);
+        assert_eq!(mark, format!("[truncated {} bytes]", m.len() - 2046));
+    }
 }

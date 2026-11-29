@@ -10,6 +10,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use tauri::{App, Manager};
+use ytd_core::settings::Language;
 use ytd_core::tools::{Arch, Os, Platform};
 use ytd_engine::{Engine, Paths, Ports};
 use ytd_platform::clock::SystemClock;
@@ -39,7 +40,7 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .menu(lifecycle::menu)
+        .menu(|app| lifecycle::menu(app, Language::default()))
         .on_menu_event(lifecycle::on_menu_event)
         .on_window_event(lifecycle::on_window_event)
         .setup(move |app| {
@@ -72,7 +73,8 @@ fn main() {
         .run(lifecycle::on_run_event);
 }
 
-/// 로그 초기화 → 경로 → 포트 조립 → `Engine::start`(설정·기록 읽기, 백그라운드 도구 설치) → 상태 등록.
+/// 로그 초기화 → 경로 → 포트 조립 → `Engine::start`(설정·기록 읽기, 백그라운드 도구 설치)
+/// → 메뉴를 설정 언어로 → 상태 등록.
 fn setup(app: &mut App, timer: logging::Timer) -> Result<(), Box<dyn Error>> {
     logging::init(&app.path().app_log_dir()?, timer);
     let paths = Paths {
@@ -80,15 +82,24 @@ fn setup(app: &mut App, timer: logging::Timer) -> Result<(), Box<dyn Error>> {
         download_dir: app.path().download_dir()?,
         platform: PLATFORM,
     };
+    let handle = app.handle();
+    let sink = Arc::new(lifecycle::MenuSink::new(
+        handle.clone(),
+        Box::new(events::TauriSink::new(handle.clone())),
+    ));
     let ports = Ports {
         runner: Arc::new(UnixProcessRunner),
         http: Arc::new(ReqwestHttp::new()?),
         store: Arc::new(JsonFileStore::new(&paths.app_data)),
         fs: Arc::new(OsFs),
         clock: Arc::new(SystemClock),
-        sink: Arc::new(events::TauriSink::new(app.handle().clone())),
+        sink: sink.clone(),
     };
     let engine = tauri::async_runtime::block_on(Engine::start(ports, paths));
+    match tauri::async_runtime::block_on(engine.bootstrap()) {
+        Ok(b) => sink.set_language(b.settings.language),
+        Err(e) => tracing::warn!(op = "menu", code = %e.code, "menu kept default language"),
+    }
     app.manage(engine);
     Ok(())
 }
